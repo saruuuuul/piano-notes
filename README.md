@@ -118,8 +118,8 @@ says which. To add a third language, copy the folder `en`, translate its three f
 - **Each device keeps its own data.** Students and scores are saved in the browser they play in. Clearing the browser's
   data deletes them, so the teacher should save a backup copy now and then. Between devices only links and copies carry
   data. Doing that by itself would need an online database. `js/store/store.js` was written so that one can replace it.
-- **The teacher sees home practice only after the results link.** Until then the teacher's device knows nothing. After two
-  days it says "No new rounds here", even for a child who practises every day. A link carries the newest 40 rounds at most.
+- **The teacher sees home practice only after the results link.** Until then the teacher's device knows nothing. It
+  waits a week after the homework was sent and then reminds the teacher. A link carries the newest 40 rounds at most.
 - **A backup copy is only as new as the day it was saved.** The app reminds the teacher after 14 days, but it never saves a
   file by itself. It also cannot see whether the file was really kept.
 - **A link opened inside a chat app may stay there.** Some chat apps open links in their own small browser, which keeps
