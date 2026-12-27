@@ -63,15 +63,24 @@ music are only different ways of showing the same number.
 | `js/ui` | things you can see and reuse: keys, staff, animals | `dom.js`, then `piano.js` |
 | `js/screens` | one file for each screen | `scoreboard.js`, then `practice.js` |
 | `js/store` | saving students and scores | `store.js` |
-| `js/strings` | the words on the screens | `student.js` |
+| `js/strings` | the words on the screens, one folder per language: `mn` and `en` | `mn/student.js`, then `language.js` |
 
 Three easy experiments:
 
 1. **Change a colour.** In `js/music/notes.js`, change the `hex` of a note. The cards, key stickers and noteheads all follow.
 2. **Change a level.** In `js/game/levels.js`, change `questions` or `pace` in one row.
-3. **Change a word.** In `js/strings/student.js`.
+3. **Change a word.** In `js/strings/mn/` for Mongolian, in `js/strings/en/` for English.
 
 `hex` is a colour written as a code, for example `#e5322d`. After each change, reload the page and run `npm test`.
+
+## Languages
+
+The app starts in Mongolian. The button at the bottom of the first screen switches to English and back, and the device
+remembers the choice. The notes themselves keep their Western letters (C D E F G A B) in both languages.
+
+Every sentence exists twice, in `js/strings/mn/` and `js/strings/en/`, under the same name. If one is missing, `npm test`
+says which. To add a third language, copy the folder `en`, translate its three files, and add the language in
+`language.js`, `student.js`, `teacher.js` and `names.js`.
 
 ## Known limits
 
@@ -82,7 +91,7 @@ Three easy experiments:
   deleting the data.
 - **The microphone hears single notes.** Two keys at once, a noisy room or people talking lead to missed or wrong notes.
 - **Colour cues are hard for colour-blind students.** From level 6 on there are none.
-- **English only** for now. Names can be written in Cyrillic.
+- **The Mongolian words were written with generative AI.** A teacher who speaks Mongolian should read them once.
 
 ## Credits
 

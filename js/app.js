@@ -10,6 +10,8 @@
 import { createStore } from './store/store.js';
 import { createInput } from './input/input.js';
 import { createSound } from './audio/sound.js';
+import { language } from './strings/language.js';
+import { T } from './strings/student.js';
 import who from './screens/who.js';
 import password from './screens/password.js';
 import home from './screens/home.js';
@@ -21,6 +23,9 @@ import gate from './screens/gate.js';
 import teacher from './screens/teacher.js';
 
 const SCREENS = { who, password, home, practice, results, scoreboard, listen, gate, teacher };
+
+document.documentElement.lang = language; // so screen readers pronounce the words properly
+document.title = T.appName;
 
 const stage = document.getElementById('app');
 let current = null;

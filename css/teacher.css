@@ -276,7 +276,7 @@ button.pupil:hover { background: #f6e7c6; }
 .weakest div { display: grid; font-size: 15px; line-height: 1.3; }
 .weakest b { font-size: 24px; font-weight: 900; line-height: 1.1; }
 
-.cue-row { display: grid; grid-template-columns: 56px minmax(100px, 1fr) minmax(60px, 2fr) 56px 118px; align-items: center; gap: 4px 14px; padding: 8px 0; }
+.cue-row { display: grid; grid-template-columns: 56px minmax(100px, 1fr) minmax(60px, 2fr) 62px 118px; align-items: center; gap: 4px 14px; padding: 8px 0; }
 .cue-row + .cue-row { border-top: 1px solid #e2d5bb; }
 .cue-sign { display: grid; place-items: center; width: 56px; height: 50px; border-radius: 10px; background: #fff; box-shadow: 0 0 0 1px #d9cbb0; }
 .cue-sign svg { width: 48px; height: 44px; }

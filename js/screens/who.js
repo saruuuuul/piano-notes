@@ -1,6 +1,7 @@
 // The first screen: find your own animal on the shelf and tap it.
 
 import { LEVELS } from '../game/levels.js';
+import { LANGUAGES, language, setLanguage } from '../strings/language.js';
 import { T } from '../strings/student.js';
 import { h } from '../ui/dom.js';
 import { AVATARS, avatar, icon } from '../ui/pictures.js';
@@ -29,6 +30,10 @@ export default async function who(ctx) {
   const decoration = ['fox', 'camel', 'rabbit'].map(id => h('li', { 'aria-hidden': 'true' },
     h('span', { class: 'toy' }, h('span', { class: 'sitter' }, avatar(id)))));
 
+  // The way to the other language, written in that language, so whoever needs it can read it.
+  const otherLanguages = Object.entries(LANGUAGES).filter(([code]) => code !== language).map(([code, name]) =>
+    h('button', { class: 'btn quiet language-door', type: 'button', lang: code, onclick: () => setLanguage(code) }, name));
+
   const empty = students.length === 0;
   return {
     el: h('section', { class: `who ${empty ? 'first-time' : ''}` },
@@ -38,6 +43,7 @@ export default async function who(ctx) {
         h('button', { class: 'btn guest-door', type: 'button', onclick: playAsGuest },
           h('span', { class: 'sitter' }, avatar(free.id)), T.justPlay),
         h('button', { class: 'btn quiet teacher-door', type: 'button', onclick: () => ctx.go('gate') },
-          icon('teacher', { size: 28 }), empty ? T.addStudents : T.teacher))),
+          icon('teacher', { size: 28 }), empty ? T.addStudents : T.teacher),
+        otherLanguages)),
   };
 }

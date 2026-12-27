@@ -6,6 +6,7 @@
 
 import { GLYPHS } from '../music/glyphs.js';
 import { NOTE_LOOK, isBlack, spell, staffStep } from '../music/notes.js';
+import { N } from '../strings/names.js';
 import { s } from './dom.js';
 
 // The page always leaves room for two extra lines above and one below. So the lines stay in
@@ -56,8 +57,7 @@ export function staff({ midi, clef, prefer = 'sharp', tint = false }) {
   const colour = tint && !isBlack(midi) ? NOTE_LOOK[letter].hex : 'currentColor';
 
   return s('svg', {
-    // The label must not say which note it is: that is the question.
-    class: 'staff', viewBox: `0 ${TOP} ${WIDTH} ${BOTTOM - TOP}`, role: 'img', 'aria-label': `A note on the ${clef} staff`,
+    class: 'staff', viewBox: `0 ${TOP} ${WIDTH} ${BOTTOM - TOP}`, role: 'img', 'aria-label': N.staffs[clef],
     fill: 'currentColor', stroke: 'currentColor', 'stroke-width': 0,
   },
     [0, 1, 2, 3, 4].map(line => across(line, 0.2, WIDTH - 0.2, 0.13)),
