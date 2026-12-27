@@ -87,6 +87,14 @@ test('no-practice: nothing since the homework, after two whole days', () => {
   assert.equal(kindAt(given, [...before, round({ startedAt: at(21, 17) })], at(23, 17)), 'fine', 'one round is enough');
 });
 
+test('no-practice: homework that went home gets a week, because nothing can arrive before the results do', () => {
+  const given = { homework: homework({ givenAt: at(14, 17), sentHome: true }) };
+  assert.equal(nextStep(student(given), [], at(17, 17)).childsTurn, true);
+  assert.equal(kindAt(given, [], at(17, 17)), 'fine', 'after three days');
+  assert.equal(kindAt(given, [], at(21, 16, 59)), 'fine', 'just before the next lesson');
+  assert.equal(kindAt(given, [], at(21, 17)), 'no-practice', 'in the next lesson it is time to ask');
+});
+
 test('no-practice: an unfinished round is not enough', () => {
   const rounds = [round({ startedAt: at(22), unfinished: true, points: 0, stars: 0 })];
   assert.deepEqual(nextStep(student(), rounds, at(23)), { kind: 'no-practice', lastPlayed: null, homework: null, childsTurn: false });
@@ -194,7 +202,7 @@ test('stuck: what went wrong in colour does not count after the colours were swi
 test('mix-up: the same wrong letter three times', () => {
   const answers = [wrong(65, 69), wrong(65, 69), right(65), wrong(65, 69)];
   assert.deepEqual(stepFor(answers),
-    { kind: 'mix-up', asked: 65, played: 69, prefer: 'sharp', times: 3, colours: false, homework: { notes: [65, 69] }, childsTurn: false });
+    { kind: 'mix-up', asked: 65, played: 69, prefer: 'sharp', colours: false, homework: { notes: [65, 69] }, childsTurn: false });
   assert.notEqual(stepFor(answers.slice(1)).kind, 'mix-up', 'two times');
   assert.notEqual(stepFor([wrong(65, 69), wrong(65, 69), wrong(65, 67)]).kind, 'mix-up', 'different letters');
 });
@@ -233,8 +241,8 @@ test('mix-up: unfinished rounds count too', () => {
 });
 
 test('mix-up: of two mix-ups the commoner one is shown', () => {
-  const { asked, times: count } = stepFor([...times(3, wrong(65, 69)), ...times(4, wrong(60, 64)), ...times(3, wrong(67, 71))]);
-  assert.deepEqual([asked, count], [60, 4]);
+  const { asked } = stepFor([...times(3, wrong(65, 69)), ...times(4, wrong(60, 64)), ...times(3, wrong(67, 71))]);
+  assert.equal(asked, 60);
 });
 
 test('mix-up: the homework stays between C3 and G5, and above middle C for a child who knows no lower note', () => {

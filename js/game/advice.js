@@ -9,17 +9,17 @@
 //   kind            facts
 //   'no-practice'   lastPlayed: when the last round was finished (ms), or null for never
 //   'stuck'         levelId
-//   'mix-up'        asked and played (MIDI numbers), prefer: 'sharp' | 'flat' for a black key, times,
+//   'mix-up'        asked and played (MIDI numbers), prefer: 'sharp' | 'flat' for a black key,
 //                   colours: true when the colours may be the reason
 //   'needs-colour'  -
 //   'weak-notes'    notes: up to three, the weakest first
 //   'fine'          -
 
 import { isBlack, label, pitchClass } from '../music/notes.js';
-import { homeworkProgress, practiceDays } from './homework.js';
+import { homeworkProgress, isFinished, practiceDays } from './homework.js';
 import { LEVELS, levelFor } from './levels.js';
 import {
-  ENOUGH_TRIES, commonestMistake, isFinished, knowsTheKey, measure, noteStats, startOfWeek, summarise, wasTinted,
+  ENOUGH_TRIES, commonestMistake, knowsTheKey, measure, noteStats, startOfWeek, summarise, wasTinted,
 } from './stats.js';
 
 // ---------------------------------------------------------------- the limits, all in one place
@@ -151,7 +151,10 @@ function noPractice(student, rounds, now) {
   const { lastPlayed } = summarise(rounds);
   // A new student cannot have practised before the teacher added them.
   const start = Math.max(lastLesson(student, now), student.createdAt);
-  const nothingSinceLesson = (lastPlayed ?? 0) < start && now >= daysLater(start, QUIET_AFTER_LESSON);
+  // Homework that went home as a link is played on another device. Nothing can arrive here before the
+  // child sends the results, so two quiet days mean nothing. After a week it is time to ask.
+  const nothingSinceLesson = !student.homework?.sentHome
+    && (lastPlayed ?? 0) < start && now >= daysLater(start, QUIET_AFTER_LESSON);
   // Without this second look, every Monday would make a child who stopped weeks ago look fine again,
   // and so would homework that was done long ago.
   const lastNews = Math.max(lastPlayed ?? 0, student.homework?.givenAt ?? 0, student.createdAt);
@@ -202,7 +205,7 @@ function mixUps(student, rounds) {
     const both = [asked, played].map(midi => moveBetween(lowest, midi, HIGHEST));
     // More practice does not help eyes that cannot see the difference. The colours have to go first.
     const homework = colours ? null : homeworkWith(student, both);
-    return { kind: 'mix-up', asked, played, prefer, times: mistakes.length, colours, homework };
+    return { kind: 'mix-up', asked, played, prefer, colours, homework };
   }
 
   const letters = [...new Set(answers.map(answer => pitchClass(answer.midi)))];

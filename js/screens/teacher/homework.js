@@ -67,9 +67,10 @@ function noteChooser(notes, onChange) {
 /**
  * @param {() => object} getStudent the student as they are at this moment
  * @param {object[]} rounds all rounds of this student, oldest first
- * @param {{give: (homework: object) => Promise, remove: () => Promise}} actions they save, and then refresh the page
+ * @param {{give: (homework: object) => Promise, remove: () => Promise, sent: () => Promise}} actions
+ *   they save, and then refresh the page
  */
-export function homeworkSheet(getStudent, rounds, { give, remove }) {
+export function homeworkSheet(getStudent, rounds, { give, remove, sent }) {
   const el = h('section', { class: 'sheet homework' });
   let draft = null;     // what stands in the form, or null when it is closed
   let sending = false;  // the link is on show
@@ -137,7 +138,7 @@ export function homeworkSheet(getStudent, rounds, { give, remove }) {
     h('div', { class: 'homework-form' },
       h('h2', { tabindex: -1 }, T.send.title),
       h('p', {}, T.send.help),
-      sendLink(writeHomework(getStudent()), T.send.message),
+      sendLink(writeHomework(getStudent()), T.send.message, sent),
       h('p', { class: 'private' }, icon('lock', { size: 20 }), T.send.private),
       h('p', { class: 'soft' }, T.send.back),
       button(T.done, 'tick', close, 'plain'));

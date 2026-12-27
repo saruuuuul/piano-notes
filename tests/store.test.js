@@ -429,6 +429,17 @@ test('homework: a level or chosen notes, one at a time, and the teacher can take
   assert.equal((await store.listStudents())[0].homework, null);
 });
 
+test('the store remembers that homework went home, until there is new homework', async () => {
+  const { store, id } = await storeWithStudent();
+  assert.equal((await store.markSentHome(id)).homework, null, 'without homework nothing happens');
+  const { homework } = await store.giveHomework(id, { levelId: 1, days: 3 });
+  assert.equal('sentHome' in homework, false);
+  assert.deepEqual((await store.markSentHome(id)).homework, { ...homework, sentHome: true });
+  assert.equal((await store.listStudents())[0].homework.sentHome, true, 'also after reading it again');
+  assert.equal('sentHome' in (await store.giveHomework(id, { levelId: 1, days: 3 })).homework, false);
+  await assert.rejects(store.markSentHome('nobody'));
+});
+
 test('homework that nobody could play is refused, and the old one stays', async () => {
   const { store, id } = await storeWithStudent();
   const { homework } = await store.giveHomework(id, { levelId: 1, days: 5 });

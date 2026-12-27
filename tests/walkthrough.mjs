@@ -525,6 +525,10 @@ async function linksAtOddMoments() {
   await click(teacher, TEACHER.send.button);
   await look(teacher, 'teacher-send-home');
   const homeworkLink = await linkOn(teacher);
+  await click(teacher, TEACHER.link.copy);
+  await teacher.getByText(TEACHER.next.waitingForResults).waitFor();
+  await teacher.getByText(TEACHER.link.copied).waitFor();
+  assert.equal((await saved(teacher)).students[0].homework.sentHome, true);
   await click(teacher, TEACHER.done);
 
   const phone = await newVisitor();

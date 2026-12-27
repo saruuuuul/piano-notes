@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  DAYS_TO_CHOOSE, ROUNDS_FOR_A_DAY, canBeHomework, homeworkLevel, homeworkProgress, isHomeworkRound, practiceDays, withCompany,
+  DAYS_TO_CHOOSE, ROUNDS_FOR_A_DAY, canBeHomework, homeworkLevel, homeworkProgress, isHomeworkRound, practiceDays,
 } from '../js/game/homework.js';
 import { LEVELS, levelById, withoutColours } from '../js/game/levels.js';
 import { createRound } from '../js/game/round.js';
@@ -108,29 +108,6 @@ test('homework needs two different letters', () => {
   for (const notes of [[60, 62], [60, 61], [61, 63], [60, 72, 74]]) assert.equal(canBeHomework(notes), true, `${notes}`);
 });
 
-test('a lonely note gets the next white key as company', () => {
-  const table = [
-    [[60], [60, 62]], [[64], [64, 65]], [[61], [61, 62]], [[48], [48, 50]],
-    [[79], [77, 79]], [[78], [78, 79]], [[72, 60], [60, 62, 72]],
-  ];
-  for (const [notes, expected] of table) assert.deepEqual(withCompany(notes), expected, `${notes}`);
-});
-
-test('company always makes homework possible and comes from the keys of the levels', () => {
-  for (let midi = 21; midi <= 108; midi++) {
-    const notes = withCompany([midi]);
-    assert.ok(canBeHomework(notes), `${midi}`);
-    const [neighbour] = notes.filter(note => note !== midi);
-    assert.ok(neighbour >= 48 && neighbour <= 79 && !isBlack(neighbour), `${midi} got ${neighbour}`);
-  }
-});
-
-test('notes that need no company, or that do not exist, come back unchanged', () => {
-  for (const notes of [[], [69, 65], [60, 61, 72]]) {
-    assert.deepEqual(withCompany(Object.freeze(notes)), notes);
-  }
-});
-
 // ---------------------------------------------------------------- what the child plays
 
 const student = (homework, extra) => ({ id: 'a', openLevel: 4, stars: {}, coloursOff: false, homework: { ...HOMEWORK, levelId: undefined, ...homework }, ...extra });
@@ -176,7 +153,6 @@ const AWKWARD = {
   'the lowest and highest key of a real piano': [21, 108],
   'one letter in three octaves and a black key': [48, 60, 72, 61],
   'two white keys and one black key': [60, 62, 61],
-  'a weak note with its company': withCompany([79]),
   'every key': Array.from({ length: 32 }, (_, i) => 48 + i),
 };
 

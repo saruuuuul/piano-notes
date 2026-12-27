@@ -30,28 +30,34 @@ export function studentPage(ctx, student, rounds, news) {
   const homework = homeworkSheet(getStudent, rounds, {
     give: given => change(store => store.giveHomework(student.id, given)),
     remove: () => change(store => store.removeHomework(student.id)),
+    // Only the next step changes. The link and the word "Copied" stay where they are.
+    sent: () => change(store => store.markSentHome(student.id), showNextStep),
   });
   const play = playSheet(getStudent, update);
+
+  function showNextStep() {
+    next.replaceChildren(oneNextStep(student, rounds, { openForm: homework.open, coloursOff: () => update({ coloursOff: true }) }));
+  }
 
   /** Everything on the page that can change while the teacher is looking at it. */
   function refresh() {
     title.textContent = student.name;
     portrait.replaceChildren(avatar(student.avatar, { size: 64 }));
     lesson.replaceChildren(sinceTheLesson(student, rounds));
-    next.replaceChildren(oneNextStep(student, rounds, { openForm: homework.open, coloursOff: () => update({ coloursOff: true }) }));
+    showNextStep();
     homework.refresh();
     play.refresh();
     warning.refresh();
   }
 
   /** Save something about the student, then show it. */
-  async function change(save) {
+  async function change(save, show = refresh) {
     try {
       student = await save(ctx.store);
     } catch {
       return ctx.go('teacher'); // removed in another window meanwhile
     }
-    refresh();
+    show();
   }
   function update(patch) {
     return change(store => store.updateStudent(student.id, patch));
@@ -90,8 +96,8 @@ function sinceTheLesson(student, rounds) {
 const STEPS = {
   'no-practice': ({ lastPlayed }) => [T.next.noPractice, T.next.noPracticeWhy(lastPlayed)],
   stuck: ({ levelId }) => [T.next.stuck(levelId), T.next.stuckWhy],
-  'mix-up': ({ asked, played, prefer, times, colours }) =>
-    [T.next.mixUp(label(asked, prefer), label(played, prefer)), colours ? T.next.coloursAlike : T.next.mixUpWhy(times)],
+  'mix-up': ({ asked, played, prefer, colours }) =>
+    [T.next.mixUp(label(asked, prefer), label(played, prefer)), colours ? T.next.coloursAlike : T.next.mixUpWhy],
   'needs-colour': () => [T.next.needsColour, T.next.needsColourWhy],
   'weak-notes': ({ notes }) => [T.next.weakNotes(notes.map(midi => noteName(midi)).join(', ')), T.next.weakNotesWhy],
   fine: () => [T.next.fine, T.next.fineWhy],
@@ -103,7 +109,7 @@ function oneNextStep(student, rounds, { openForm, coloursOff }) {
   // The rounds still say the same as before the homework was given. So there is nothing to add yet,
   // except after two quiet days, or when the colours themselves are the reason.
   const waiting = step.childsTurn && step.kind !== 'no-practice' && !step.colours;
-  const [what, why] = waiting ? [T.next.waiting, T.next.waitingWhy]
+  const [what, why] = waiting ? [T.next.waiting, student.homework.sentHome ? T.next.waitingForResults : T.next.waitingWhy]
     : step.kind === 'fine' && rounds.length === 0 ? [T.noRounds, T.noRoundsHelp(student.name)]
     : STEPS[step.kind](step);
   const suggested = !waiting && step.homework;

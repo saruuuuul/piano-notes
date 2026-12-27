@@ -68,6 +68,7 @@ const HOMEWORK = {
   days: isOneOf(DAYS_TO_CHOOSE),
   levelId: maybe(isLevel),
   notes: maybe(isHomeworkNotes),
+  sentHome: maybe(isOneOf([true])),
 };
 
 /** What a homework link tells about a student. There is no name in it. */

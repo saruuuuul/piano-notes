@@ -13,10 +13,11 @@ const addressWith = letter => `${location.origin}${location.pathname}#${letter}`
 /**
  * @param {string} letter from js/share/letter.js
  * @param {string} text a few words that go with the link, so the chat message says what it is
+ * @param {() => void} [onSent] called when the link was shared or copied, by a button or by hand
  */
-export function sendLink(letter, text) {
+export function sendLink(letter, text, onSent = () => {}) {
   const url = addressWith(letter);
-  const field = h('input', { class: 'field', type: 'text', readonly: true, value: url, 'aria-label': T.link.title, onfocus: () => field.select() });
+  const field = h('input', { class: 'field', type: 'text', readonly: true, value: url, 'aria-label': T.link.title, onfocus: () => field.select(), oncopy: onSent });
   const message = h('p', { class: 'field-help', role: 'status' });
   const say = words => { message.textContent = words; };
 
@@ -25,6 +26,7 @@ export function sendLink(letter, text) {
     say('');
     try {
       await navigator.share({ title: text, text, url });
+      onSent();
     } catch (error) {
       if (error.name !== 'AbortError') say(T.link.shareFailed); // AbortError only means: changed their mind
     }
@@ -33,6 +35,7 @@ export function sendLink(letter, text) {
   async function copy() {
     try {
       await navigator.clipboard.writeText(url);
+      onSent();
       say(T.link.copied);
     } catch {
       // The new way is missing or forbidden here. Try the old way, which copies what is marked.

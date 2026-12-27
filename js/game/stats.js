@@ -2,7 +2,7 @@
 // Every function here only reads its input and returns something new.
 
 import { pitchClass } from '../music/notes.js';
-import { practiceDays } from './homework.js';
+import { isFinished, practiceDays } from './homework.js';
 import { levelById } from './levels.js';
 import { rightFirstTime } from './round.js';
 
@@ -16,9 +16,6 @@ const GOOD_ACCURACY = 0.8;
 
 /** Does this need practice? Works for the numbers of one note, of one kind of card or of everything. */
 export const isWeak = ({ asked, accuracy }) => asked >= ENOUGH_TRIES && accuracy < GOOD_ACCURACY;
-
-/** Did the child play this round to the end? If not, only its notes and its minutes count. */
-export const isFinished = round => !round.unfinished;
 
 const sum = numbers => numbers.reduce((total, number) => total + number, 0);
 

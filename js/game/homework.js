@@ -1,12 +1,13 @@
 // The rules of homework: what the child plays, and how much of it is done.
 //
 // Homework = { id, givenAt, days: 3|4|5, levelId }  or  { id, givenAt, days, notes }
-// The teacher chooses either one level, or the notes that need practice.
+// The teacher chooses either one level, or the notes that need practice. On the teacher's device it
+// also has `sentHome: true` once the link for the family was shared or copied.
 //
 // Nothing here is saved. What is done is counted from the rounds each time it is shown, so the
 // dots and the suns can never disagree with the rounds.
 
-import { isBlack, pitchClass, whiteKeys } from '../music/notes.js';
+import { isBlack, pitchClass } from '../music/notes.js';
 import { levelFor, withLetterCards } from './levels.js';
 
 /** This many finished rounds on one day make a practice day. The scoreboard uses it too. */
@@ -17,10 +18,8 @@ export const DAYS_TO_CHOOSE = [3, 4, 5];
 
 const QUESTIONS = 12; // in a round with chosen notes
 
-// The keys that turn up on the levels, C3 to G5. Company for a lonely note comes from here.
-const WHITE_KEYS = whiteKeys(48, 79);
-
-const isFinished = round => !round.unfinished;
+/** Did the child play this round to the end? If not, only its notes and its minutes count. */
+export const isFinished = round => !round.unfinished;
 
 // ---------------------------------------------------------------- how much is done
 
@@ -55,15 +54,6 @@ export const isHomeworkRound = (homework, levelId) => Boolean(homework?.levelId)
 
 /** A round never asks for the same letter over and over, so it needs at least two different ones. */
 export const canBeHomework = notes => new Set(notes.map(pitchClass)).size >= 2;
-
-/** Give a lonely note a neighbour: the next white key above it, or below it at the end of the keyboard. */
-export function withCompany(notes) {
-  if (notes.length === 0 || canBeHomework(notes)) return notes;
-  const lowest = Math.min(...notes);
-  const others = WHITE_KEYS.filter(midi => pitchClass(midi) !== pitchClass(lowest));
-  const neighbour = others.find(midi => midi > lowest) ?? others.at(-1);
-  return [...notes, neighbour].sort((a, b) => a - b);
-}
 
 // ---------------------------------------------------------------- what the child plays
 

@@ -194,6 +194,15 @@ export function createStore(storage = safeLocalStorage()) {
       return forScreens(student);
     },
 
+    /** The family got the link. From now on the rounds are played on another device, see js/game/advice.js. */
+    async markSentHome(id) {
+      const data = read();
+      const student = find(data, id);
+      if (student.homework) student.homework.sentHome = true;
+      save(data);
+      return forScreens(student);
+    },
+
     async removeHomework(id) {
       const data = read();
       const student = find(data, id);
