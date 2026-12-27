@@ -106,13 +106,14 @@ window.addEventListener('popstate', () => {
  * address is clean, so nobody meets an old letter again.
  */
 function showAddress(letterOnShow) {
-  history.replaceState(null, '', location.pathname + location.search + (letterOnShow ? `#${letterOnShow}` : ''));
+  const end = letterOnShow ? `#${letterOnShow}` : '';
+  if (location.hash !== end) history.replaceState(null, '', location.pathname + location.search + end);
 }
 
 /** Read the letter in the address and take it out. */
 function takeLetter() {
   const found = letterIn(location.hash);
-  if (location.hash) showAddress();
+  showAddress();
   return found;
 }
 
