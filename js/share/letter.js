@@ -14,6 +14,7 @@
 // Do you change ROOM, or the order of a list here? Then old letters would be read wrongly: make VERSION
 // one higher, and the app says no to them instead.
 
+import { HOMEWORK_PACE } from '../game/homework.js';
 import { levelById } from '../game/levels.js';
 import { rate } from '../game/round.js';
 import { wasTinted } from '../game/stats.js';
@@ -132,11 +133,10 @@ const roundToNumbers = (round, homeworkId) => ({
 });
 
 /** The round as the store saves it, or null when nobody can say what it is worth. */
-function roundFromNumbers(numbers, { studentId, homeworkId, openLevel }) {
+function roundFromNumbers(numbers, { studentId, homeworkId }) {
   const { id, levelId, forHomework, unfinished, input, seconds } = numbers;
   const answers = numbers.answers.map(answerFromNumbers);
-  // Chosen notes are played at the pace of the highest open level.
-  const level = levelById(levelId === CHOSEN_NOTES ? openLevel : levelId);
+  const level = levelId === CHOSEN_NOTES ? { pace: HOMEWORK_PACE } : levelById(levelId);
   if (!level || answers.length === 0) return null;
   return {
     id: idFromNumbers('round', id),
@@ -217,16 +217,16 @@ function readHomework({ student, avatar, openLevel, coloursOff, homework }, now)
 function readResults({ student, openLevel, homework, ...numbers }, now) {
   const studentId = idFromNumbers('student', student);
   const homeworkId = homework.map(id => idFromNumbers('homework', id))[0] ?? null;
-  const rounds = numbers.rounds.map(round => roundFromNumbers(round, { studentId, homeworkId, openLevel }));
-  const isGood = rounds.length <= MOST_ROUNDS && rounds.every(round => isRound(round, now));
-  return isGood ? { kind: 'results', studentId, homeworkId, rounds } : null;
+  const rounds = numbers.rounds.map(round => roundFromNumbers(round, { studentId, homeworkId }));
+  const isGood = levelById(openLevel) && rounds.length <= MOST_ROUNDS && rounds.every(round => isRound(round, now));
+  return isGood ? { kind: 'results', studentId, openLevel, homeworkId, rounds } : null;
 }
 
 /**
  * Read a letter: only the letter, a whole address, or a chat message with the address in it.
  * @param {string} text
  * @param {number} [now] in milliseconds, to refuse dates in the future
- * @returns {{kind: 'homework', student: object} | {kind: 'results', studentId: string, homeworkId: string|null, rounds: object[]} | {kind: 'broken'} | null}
+ * @returns {{kind: 'homework', student: object} | {kind: 'results', studentId: string, openLevel: number, homeworkId: string|null, rounds: object[]} | {kind: 'broken'} | null}
  *   null = there is no letter in this text. 'broken' = there is one, but a part is missing, it was made by
  *   another version of the app, or something in it is impossible.
  */

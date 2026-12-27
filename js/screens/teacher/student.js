@@ -4,7 +4,7 @@
 // THE BIG IDEA of the statistics: brass yellow always means "practise this". On the student's piano
 // the key to press glows in the same colour. A mark and a number say it too, never colour alone.
 
-import { LATEST_ROUNDS, newestRounds, nextStep, sinceLesson } from '../../game/advice.js';
+import { newestRounds, nextStep, sinceLesson } from '../../game/advice.js';
 import { ROUNDS_FOR_A_DAY } from '../../game/homework.js';
 import { LEVELS, levelById } from '../../game/levels.js';
 import { rightFirstTime } from '../../game/round.js';
@@ -100,6 +100,8 @@ const STEPS = {
     [T.next.mixUp(label(asked, prefer), label(played, prefer)), colours ? T.next.coloursAlike : T.next.mixUpWhy],
   'needs-colour': () => [T.next.needsColour, T.next.needsColourWhy],
   'weak-notes': ({ notes }) => [T.next.weakNotes(notes.map(midi => noteName(midi)).join(', ')), T.next.weakNotesWhy],
+  'too-early': () => [T.next.tooEarly, T.next.tooEarlyWhy],
+  'next-level': ({ levelId }) => [T.next.nextLevel(levelId), T.next.nextLevelWhy],
   fine: () => [T.next.fine, T.next.fineWhy],
 };
 
@@ -129,9 +131,10 @@ function oneNextStep(student, rounds, { openForm, coloursOff }) {
 /** Where the numbers come from. Nothing for a student without rounds. */
 function detailSheets(student, rounds) {
   if (rounds.length === 0) return [];
-  const { notes, cues } = summarise(rounds.slice(-LATEST_ROUNDS));
+  const newest = newestRounds(student, rounds);
+  const { notes, cues } = summarise(newest);
   // When the storage was full, old rounds have lost their answers. Without answers there is nothing to say about notes.
-  return [notes > 0 && [notesSheet(newestRounds(student, rounds)), cuesSheet(cues)], recentSheet(rounds)];
+  return [notes > 0 && [notesSheet(newest), cuesSheet(cues)], recentSheet(rounds)];
 }
 
 function notesSheet(rounds) {

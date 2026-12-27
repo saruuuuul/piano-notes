@@ -1,6 +1,6 @@
 // The teacher area, first page: the class list, and below it what belongs to the whole class.
 
-import { LATEST_ROUNDS, needsTeacher, nextStep } from '../../game/advice.js';
+import { needsTeacher, newestRounds, nextStep } from '../../game/advice.js';
 import { ROUNDS_FOR_A_DAY, practiceDays } from '../../game/homework.js';
 import { isWeak, startOfWeek, summarise } from '../../game/stats.js';
 import { label } from '../../music/notes.js';
@@ -84,7 +84,7 @@ function classList(ctx, students, rounds) {
 }
 
 function pupilRow({ student, rounds, reason, now, open }) {
-  const { accuracy, notes } = summarise(rounds.slice(-LATEST_ROUNDS));
+  const { accuracy, notes } = summarise(newestRounds(student, rounds));
   const { lastPlayed } = summarise(rounds);
   const days = practiceDays(rounds, startOfWeek(new Date(now)));
   const fact = (heading, value, mark) => h('span', { class: `fact ${mark || ''}` }, h('small', {}, heading), h('span', {}, value));

@@ -12,7 +12,7 @@ import { DAYS_TO_CHOOSE, canBeHomework } from '../game/homework.js';
 import { LEVELS } from '../game/levels.js';
 import { AVATARS, INPUT_ICON, PICTURES } from '../ui/pictures.js';
 
-const LONGEST_NAME = 24;
+export const LONGEST_NAME = 24;
 export const PASSWORD_LENGTH = 3; // pictures
 const MOST_ANSWERS = 40;          // in one round
 const DAY = 86_400_000;           // in milliseconds
@@ -112,7 +112,6 @@ const ROUND = {
   input: isOneOf(Object.keys(INPUT_ICON)),
   points: isWhole(0, 100_000),
   stars: isWhole(0, 3),
-  bestStreak: isWhole(0, MOST_ANSWERS),
   answers: isListOf(value => fits(value, ANSWER), MOST_ANSWERS),
 };
 

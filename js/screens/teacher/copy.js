@@ -101,7 +101,6 @@ export function copySheet(ctx, { students, rounds, lastCopyAt }) {
   }
 
   function ask(text, inside) {
-    const newer = rounds.filter(round => round.startedAt > inside.savedAt).length;
     const side = (heading, studentCount, roundCount, more) =>
       h('div', {}, h('dt', {}, heading), h('dd', {}, h('b', {}, T.classSize(studentCount)), h('b', {}, T.rounds(roundCount)), more));
 
@@ -129,7 +128,7 @@ export function copySheet(ctx, { students, rounds, lastCopyAt }) {
         side(T.onThisDevice, students.length, rounds.length),
         side(T.inTheFile, inside.students, inside.rounds, T.copySavedAt(T.dayAndTime(inside.savedAt)))),
       h('p', {}, T.copyReplaces),
-      newer > 0 && h('p', { class: 'copy-newer' }, T.copyIsOlder(newer)),
+      inside.lost > 0 && h('p', { class: 'copy-newer' }, T.copyLacks(inside.lost)),
       h('div', { class: 'buttons' }, keep, button(T.copyYes, 'up', replace, 'danger')));
     keep.focus({ preventScroll: true }); // the safe choice gets the focus
     sheet.scrollIntoView({ block: 'nearest' }); // and the teacher reads from the question on

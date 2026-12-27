@@ -301,7 +301,7 @@ test('the summary holds the whole round and survives being saved as text', () =>
   const { id, answers, ...rest } = summary;
   assert.deepEqual(rest, {
     studentId: 'student-1', levelId: 5, startedAt: 1_700_000_000_000, durationMs: 18005,
-    input: 'midi', points: 180, stars: 3, bestStreak: 12,
+    input: 'midi', points: 180, stars: 3,
   });
   assert.ok(id);
   assert.equal(answers.length, 12);
@@ -436,20 +436,18 @@ test('rate() gives the same points and stars as playing did, also after saving a
       const round = createRound({ level, random });
       let now = 0;
       let points = 0;
-      let bestStreak = 0;
       round.start(now);
       while (round.current) {
         if (random() < 0.2) round.press(wrongKey(round.current), now);
         if (random() < 0.1) round.needHint();
-        const { points: earned, streak } = round.press(round.current.midi, (now += random() * 12_000));
+        const { points: earned } = round.press(round.current.midi, (now += random() * 12_000));
         points += earned;
-        bestStreak = Math.max(bestStreak, streak);
         round.next(now);
       }
       const summary = round.summary(FINISH);
       const answers = JSON.parse(JSON.stringify(summary.answers));
-      assert.deepEqual(rate(answers, level), { points, stars: summary.stars, bestStreak });
-      assert.deepEqual([summary.points, summary.bestStreak, round.points], [points, bestStreak, points]);
+      assert.deepEqual(rate(answers, level), { points, stars: summary.stars });
+      assert.deepEqual([summary.points, round.points], [points, points]);
     }
   }
 });

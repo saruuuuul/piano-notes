@@ -23,7 +23,7 @@ function fakeStorage({ room = Infinity, text } = {}) {
 
 const answers = Array.from({ length: 10 }, () => ({ midi: 60, cue: 'letter', clef: 'treble', ms: 900, misses: 0, hinted: false }));
 let roundsMade = 0;
-const round = extra => ({ id: `r${++roundsMade}`, studentId: 'guest', levelId: 1, startedAt: 1000, durationMs: 9000, input: 'screen', points: 100, stars: 2, bestStreak: 8, answers, ...extra });
+const round = extra => ({ id: `r${++roundsMade}`, studentId: 'guest', levelId: 1, startedAt: 1000, durationMs: 9000, input: 'screen', points: 100, stars: 2, answers, ...extra });
 
 /** What a homework link tells about a student. */
 const letter = extra => ({
@@ -535,6 +535,25 @@ test('results by link: oldest first, by the normal rules, and the same link twic
   assert.equal(storage.getItem(KEY), before);
 });
 
+test('results by link: only the rounds that are not here yet are shown to the teacher', async () => {
+  const { store, id } = await storeWithStudent();
+  const [first, second, half] = [round(), round(), round({ stars: 0, points: 0, unfinished: true })];
+  await store.addRounds(id, [first, half]);
+  const { unfinished, ...whole } = { ...half, stars: 2 };
+  assert.deepEqual(await store.onlyNew(id, [first, second, half]), [second]);
+  assert.deepEqual(await store.onlyNew(id, [first, second, whole]), [second, whole]);
+});
+
+test('results by link: the open level follows the child, but never goes down', async () => {
+  const { store, id } = await storeWithStudent();
+  // The round that opened level 5 is not among them, because only the newest forty travel.
+  const played = [round({ levelId: 3, stars: 1 })];
+  assert.equal((await store.addRounds(id, played, 5)).student.openLevel, 5);
+  assert.equal((await store.addRounds(id, [round({ levelId: 3, stars: 1 })], 2)).student.openLevel, 5);
+  await store.updateStudent(id, { openLevel: 4 });
+  assert.equal((await store.addRounds(id, played, 5)).student.openLevel, 4, 'the same link again brings nothing new');
+});
+
 test('results by link: a round that has been finished since then is news', async () => {
   const { store, id } = await storeWithStudent();
   const half = round({ stars: 0, points: 0, unfinished: true });
@@ -604,7 +623,7 @@ test('save a copy, empty the storage, open the copy: everybody is back', async (
   const fresh = createStore(storage);
   await fresh.setTeacherPin('1111');
   const { savedAt, ...found } = await fresh.readCopy(text);
-  assert.deepEqual(found, { students: 3, rounds: 4 });
+  assert.deepEqual(found, { students: 3, rounds: 4, lost: 0 });
   assert.deepEqual(await fresh.listStudents(), [], 'reading only looks');
   await fresh.openCopy(text);
   assert.deepEqual(await everything(fresh), before);
@@ -647,11 +666,20 @@ test('after opening a copy, the last copy is the one that was opened', async () 
   assert.equal((await store.getSettings()).lastCopyAt, lastWeek);
 });
 
+test('looking into a copy tells how many rounds here are not in it, also old ones that came by link later', async () => {
+  const { store, anu } = await busyClass();
+  const text = await store.makeCopy();
+  assert.equal((await store.readCopy(text)).lost, 0);
+  const lastWeek = Date.now() - 7 * 86_400_000;
+  await store.addRounds(anu, [round({ startedAt: lastWeek }), round({ startedAt: lastWeek + 1 })]);
+  assert.equal((await store.readCopy(text)).lost, 2);
+});
+
 test('an empty class can be copied too', async () => {
   const store = createStore(fakeStorage());
   const text = await store.makeCopy();
   const { savedAt, ...found } = await store.readCopy(text);
-  assert.deepEqual(found, { students: 0, rounds: 0 });
+  assert.deepEqual(found, { students: 0, rounds: 0, lost: 0 });
   await store.openCopy(text);
   assert.equal(await store.hasTeacher(), false, 'without a PIN here there is none afterwards');
 });

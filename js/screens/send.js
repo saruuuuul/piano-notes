@@ -12,6 +12,8 @@ import { avatar, icon } from '../ui/pictures.js';
 import { suns, whatToPlay } from '../ui/progress.js';
 import { sendLink } from '../ui/sendlink.js';
 
+const LOOK_BACK = 8 * 86_400_000; // eight days in milliseconds: from one lesson to the next, and one to spare
+
 export default async function send(ctx) {
   const { student, store } = ctx;
   const { homework } = student;
@@ -19,9 +21,10 @@ export default async function send(ctx) {
   const all = await store.listRounds(student.id);
   const { since, days, homework: progress } = sinceLesson(student, all, now);
 
-  // `since` comes from the clock of the teacher's device. When ours is a little slow, the first round
-  // seems older than the homework. It carries the number of the homework, so it still counts.
-  const rounds = all.filter(round => round.startedAt >= since || (homework && round.homeworkId === homework.id));
+  // Everything since the homework came, and also the eight days before it. A family may forget to send, or
+  // the link got lost, and new homework must not make that practice disappear. Sending a round twice
+  // does no harm, because the teacher's device skips what it has already.
+  const rounds = all.filter(round => round.startedAt >= since - LOOK_BACK);
   const letter = writeResults(student, rounds, now);
   const sent = readLetter(letter, now).rounds.length;
 

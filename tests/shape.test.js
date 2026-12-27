@@ -20,7 +20,7 @@ const STUDENT = {
 const ANSWER = { midi: 60, cue: 'sheet', clef: 'treble', prefer: 'sharp', ms: 900, misses: 1, hinted: false, tint: true, played: 62 };
 const ROUND = {
   id: 'round-1', studentId: 'student-1', levelId: 5, homeworkId: 'homework-1', startedAt: NOW, durationMs: 9000,
-  input: 'bluetooth', points: 100, stars: 2, bestStreak: 8, answers: [ANSWER, ANSWER],
+  input: 'bluetooth', points: 100, stars: 2, answers: [ANSWER, ANSWER],
 };
 const SETTINGS = { input: 'mic', tuningCents: -12, scoreboardOff: true, lastCopyAt: NOW };
 

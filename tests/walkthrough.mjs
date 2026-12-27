@@ -160,8 +160,11 @@ async function playNotes(page, count, press, before) {
     const question = await readCard(page);
     await before?.(question, i);
     await press(page, question.midi);
-    await page.waitForFunction(n => document.querySelector(`.light:nth-child(${n})`)?.matches('.lit'), i + 1);
-    assert.equal(await page.locator('.key[data-state="right"]').count(), 1, 'exactly one key turns green');
+    // Count in the page itself, at the moment the light goes on. The key is green for half a second only,
+    // and on a busy computer a second question would come too late.
+    const green = await page.waitForFunction(n => document.querySelector(`.light:nth-child(${n})`)?.matches('.lit')
+      && [document.querySelectorAll('.key[data-state="right"]').length], i + 1);
+    assert.deepEqual(await green.jsonValue(), [1], 'exactly one key turns green');
   }
 }
 
@@ -498,6 +501,36 @@ async function homeworkAtHome() {
   await look(page, 'home-day-done');
   step('the third round of homework on one day fills the first sun');
 
+  // Move the clock of the page by some days, and look at the page again as after a night with the screen off.
+  const wakeUpAfter = days => page.evaluate(days => {
+    window.RealDate ??= Date;
+    const now = () => RealDate.now() + days * 86_400_000;
+    window.Date = class extends RealDate {
+      constructor(...values) { super(...(values.length ? values : [now()])); }
+      static now() { return now(); }
+    };
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, days);
+  const dayIsDone = done => page.waitForFunction(
+    ([done, text]) => document.querySelector('.homework-card')?.textContent.includes(text) === done, [done, T.dayDone]);
+  await wakeUpAfter(1);
+  await dayIsDone(false);
+  assert.equal(await card.locator('.suns .icon-sun').count(), 1, 'the sun of yesterday stays');
+  await wakeUpAfter(0);
+  await dayIsDone(true);
+  step('an app that stayed open overnight asks for the homework of the new day');
+
+  await page.locator('[data-level="1"]').click();
+  await screen(page, 'practice');
+  await page.waitForTimeout(500);
+  const { x, y, width, height } = await page.locator('[data-back]').boundingBox();
+  for (const pause of [150, 500]) {
+    await page.mouse.click(x + width / 2, y + height / 2);
+    await page.waitForTimeout(pause);
+  }
+  await screen(page, 'home');
+  step('a double tap on "back" goes back one screen, not two');
+
   await page.locator('[data-level="1"]').click();
   await screen(page, 'practice');
   await playNotes(page, 3, pressOnScreen);
@@ -534,14 +567,18 @@ async function linksAtOddMoments() {
   const phone = await newVisitor();
   await tapLink(phone, homeworkLink);
   await screen(phone, 'letter');
-  assert.equal(phone.url(), address, 'the letter is taken out of the address');
+  assert.equal(phone.url(), homeworkLink, 'the letter stands in the address, so it can be handed on to another browser');
+  await phone.reload();
+  await screen(phone, 'letter');
   await look(phone, 'letter-homework');
   assert.equal((await saved(phone))?.students?.length ?? 0, 0, 'only looking at a link saves nothing');
   await phone.goBack();
   await screen(phone, 'who');
+  assert.equal(phone.url(), address, 'after going back it is gone');
   await tapLink(phone, homeworkLink);
   await click(phone, T.start);
   await screen(phone, 'home');
+  assert.equal(phone.url(), address, 'after "Start" too');
   const [atHome] = (await saved(phone)).students;
   assert.deepEqual([atHome.id, atHome.name, atHome.atHome], [student.id, N.animals.rabbit, true]);
   await look(phone, 'home-by-link');
@@ -607,7 +644,7 @@ function smallClass() {
     students: [student('student-mjm3k1c0-anu', 'Ану', 'owl', 3), student('student-mjm3k1c0-temuulen', 'Тэмүүлэн', 'panda', 5)],
     rounds: [{
       id: 'round-in-the-lesson', studentId: 'student-mjm3k1c0-temuulen', levelId: 5,
-      startedAt: anHourAgo, durationMs: 60_000, input: 'midi', points: 70, stars: 2, bestStreak: 3,
+      startedAt: anHourAgo, durationMs: 60_000, input: 'midi', points: 70, stars: 2,
       answers: [answer(65, 64), answer(60), answer(65, 67), answer(72), answer(62), answer(65)],
     }],
   };
@@ -694,7 +731,6 @@ async function lessonCircle() {
   step('the teacher sees the practice day, the mistake and the next homework for it, and the round that was not finished');
 
   await tapLink(teacher, resultsLink);
-  await click(teacher, TEACHER.add);
   await teacher.getByText(TEACHER.results.known).waitFor();
   assert.equal((await saved(teacher)).rounds.length, 5);
   await teacher.goBack();
@@ -702,6 +738,32 @@ async function lessonCircle() {
   assert.match(await teacher.locator('button.pupil').first().innerText(), /Тэмүүлэн/, 'whoever needs the teacher stands before Ану');
   await look(teacher, 'teacher-class-who-comes-first');
   step('the same link twice adds nothing; in the class list this student now comes first');
+
+  // The next homework: its link opens in a new tab, while the first tab still shows the old homework.
+  await teacher.locator('button.pupil', { hasText: 'Тэмүүлэн' }).click();
+  await click(teacher, TEACHER.next.give);
+  await teacher.getByRole('button', { name: TEACHER.giveHomework, exact: true }).click();
+  await click(teacher, TEACHER.send.button);
+  const nextLink = await linkOn(teacher);
+  await click(phone, T.back);
+  await screen(phone, 'home');
+  const newTab = await phone.context().newPage();
+  await newTab.goto(nextLink);
+  await screen(newTab, 'letter');
+  await click(newTab, T.start);
+  await screen(newTab, 'home');
+  await click(newTab, T.forTeacher);
+  await newTab.getByText(T.rounds(4), { exact: true }).waitFor();
+  await newTab.close();
+  step('new homework does not hide the rounds from before, they can still be sent');
+
+  await card.click();
+  await playRound(phone, pressOnScreen);
+  const { students: [child], rounds } = await saved(phone);
+  assert.notEqual(child.homework.id, homework.id);
+  assert.equal(rounds.at(-1).homeworkId, child.homework.id);
+  await phone.getByText(T.path, { exact: true }).waitFor();
+  step('the first tab plays the new homework too');
 }
 
 // ---------------------------------------------------------------- story 7: the backup copy

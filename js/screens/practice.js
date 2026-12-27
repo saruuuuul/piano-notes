@@ -63,11 +63,14 @@ function replay(el, name) {
  * @param {{levelId?: number, homework?: boolean}} params one level, or the homework of this student
  */
 export default async function practice(ctx, { levelId, homework = false }) {
-  const { store, input, sound, student } = ctx;
+  const { store, input, sound } = ctx;
 
   // Browsers only allow a microphone, MIDI or Bluetooth just after a tap. The tap that opened this
   // level is still fresh, so this has to come before everything else.
   let connecting = connect();
+
+  // A link opens in a new tab on many phones. So look what is saved now, there may be new homework.
+  const student = (await store.listStudents()).find(({ id }) => id === ctx.student.id) ?? ctx.student;
 
   // The teacher may have taken the homework away a moment ago. Then the newest open level will do.
   const isHomework = student.homework && (homework || isHomeworkRound(student.homework, levelId));

@@ -34,8 +34,8 @@
 @keyframes appear { from { opacity: 0; transform: scale(.6); } }
 
 /* Children tap twice, and the second tap lands on whatever has just appeared under the finger.
-   So the picture password and the path do not notice any taps in their first moment. */
-.tiles, .path { animation: settle 1ms .4s backwards; }
+   So the picture password, the path and the bar at the top do not notice any taps in their first moment. */
+.tiles, .path, .bar { animation: settle 1ms .4s backwards; }
 @keyframes settle { from { pointer-events: none; } }
 
 /* ---------- The upright piano, seen from the front ---------- */
@@ -214,13 +214,16 @@
 .notice { grid-template: minmax(0, 1fr) auto auto / 100%; place-items: center; gap: 8px; padding: 16px; text-align: center; font-size: 22px; font-weight: 900; line-height: 1.15; }
 .notice-picture { height: 100%; display: flex; align-items: center; justify-content: center; gap: 22px; }
 .notice .btn .icon { width: 24px; height: 24px; }
+/* A small phone that stands upright has little room for this card. So the drawing goes next to the button. */
+.notice.turn { grid-template: auto minmax(0, 1fr) / 1fr auto; }
+.turn p { order: -1; grid-column: 1 / -1; }
 .notice-picture .icon { height: min(100%, 110px); color: var(--wood-dark); }
 .notice-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; padding-bottom: 6px; }
 .looking .icon { animation: breathe-big 1.1s ease-in-out infinite; }
 @keyframes breathe-big { 50% { transform: scale(1.14); opacity: .65; } }
 .count-in i { width: 34px; height: 34px; border-radius: 50%; background: var(--ivory-shade); box-shadow: inset 2px 3px 4px rgb(90 50 10 / .35); }
 .count-in i.lit { background: radial-gradient(circle at 34% 26%, #fff0b8, var(--brass) 60%); box-shadow: 0 3px 0 #b98408; animation: pop .3s ease-out; }
-.phone { width: 62px; height: 104px; border: 7px solid var(--ink); border-radius: 13px; background: linear-gradient(135deg, #fff 30%, var(--ivory-shade)); animation: turn-me 2.4s ease-in-out infinite; }
+.phone { height: min(100%, 104px, 25vw); aspect-ratio: 62 / 104; border: 7px solid var(--ink); border-radius: 13px; background: linear-gradient(135deg, #fff 30%, var(--ivory-shade)); animation: turn-me 2.4s ease-in-out infinite; }
 @keyframes turn-me { 0%, 20% { transform: none; } 55%, 85% { transform: rotate(-90deg); } }
 
 /* Little stars fly up from the right key. */
@@ -589,6 +592,13 @@ button.stop:active .disc { transform: translateY(4px); box-shadow: inset 0 0 0 4
   .day-done h2 { font-size: 30px; }
   .day-done .suns .icon { width: 50px; height: 50px; }
   .next-steps .btn { min-width: 190px; min-height: 78px; font-size: 28px; }
+}
+/* A small phone on its side has little width too. */
+@media (min-aspect-ratio: 11 / 10) and (max-width: 720px) {
+  .results .front { column-gap: 10px; padding-inline: 10px; }
+  .practise-cards { gap: 8px; }
+  .practise-card { width: 84px; }
+  .next-steps .btn { min-width: 0; padding-inline: 14px; font-size: 18px; }
 }
 /* Little height: the stars stand next to the animal instead of above it. */
 @media (min-aspect-ratio: 11 / 10) and (max-height: 480px) {

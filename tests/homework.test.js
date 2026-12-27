@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  DAYS_TO_CHOOSE, ROUNDS_FOR_A_DAY, canBeHomework, homeworkLevel, homeworkProgress, isHomeworkRound, practiceDays,
+  DAYS_TO_CHOOSE, HOMEWORK_PACE, ROUNDS_FOR_A_DAY, canBeHomework, homeworkLevel, homeworkProgress, isHomeworkRound, practiceDays,
 } from '../js/game/homework.js';
 import { LEVELS, levelById, withoutColours } from '../js/game/levels.js';
 import { createRound } from '../js/game/round.js';
@@ -118,9 +118,9 @@ test('homework with a level is that level, in the colours of the student', () =>
 });
 
 test('homework with notes has 12 questions and borrows the rest from the highest open level', () => {
-  const { cues, tint, guide, pace } = levelById(4);
+  const { cues, tint, guide } = levelById(4);
   assert.deepEqual(homeworkLevel(student({ notes: [62, 65, 67] })),
-    { id: null, name: '', notes: [62, 65, 67], cues, tint, guide, keys: [60, 72], questions: 12, pace });
+    { id: null, name: '', notes: [62, 65, 67], cues, tint, guide, keys: [60, 72], questions: 12, pace: HOMEWORK_PACE });
   const plain = homeworkLevel(student({ notes: [62, 65, 67] }, { coloursOff: true }));
   assert.deepEqual([plain.cues, plain.tint], [['letter', 'letter', 'sheet'], false]);
 });

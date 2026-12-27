@@ -32,15 +32,21 @@ export function pasteSheet(ctx) {
       message));
 }
 
-/** Whose rounds, how many, and from which days. The name comes from this device, because no link contains one. */
-export function resultsPage(ctx, student, rounds) {
+/**
+ * Whose rounds, how many, and from which days. The name comes from this device, because no link contains one.
+ * @param {object} ctx
+ * @param {object} student
+ * @param {object[]} rounds only those that are not here yet
+ * @param {number} openLevel the highest open level on the child's device
+ */
+export function resultsPage(ctx, student, rounds, openLevel) {
   const moments = rounds.map(round => round.startedAt);
   const fact = (heading, value) => h('div', {}, h('dt', {}, heading), h('dd', {}, value));
 
   const add = button(T.add, 'plus', async () => {
-    add.disabled = true; // a double tap would do no harm, but it would say "these were here already"
-    const { added } = await ctx.store.addRounds(student.id, rounds);
-    ctx.go('teacher', { studentId: student.id, news: added > 0 ? T.results.added(added) : T.results.known });
+    add.disabled = true; // a double tap would do no harm, but it would say "0 rounds added"
+    const { added } = await ctx.store.addRounds(student.id, rounds, openLevel);
+    ctx.go('teacher', { studentId: student.id, news: T.results.added(added) });
   });
 
   return page({ back: backToClass(ctx), title: h('h1', {}, T.results.title) },

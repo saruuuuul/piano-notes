@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { noteStats, playedInstead, summarise, leaderboard, startOfWeek, wasTinted } from '../js/game/stats.js';
 
 const answer = (midi, extra) => ({ midi, cue: 'letter', clef: 'treble', ms: 1000, misses: 0, hinted: false, ...extra });
-const round = (extra) => ({ id: 'r', studentId: 'a', levelId: 1, startedAt: 100, durationMs: 60_000, input: 'screen', points: 50, stars: 2, bestStreak: 3, answers: [], ...extra });
+const round = (extra) => ({ id: 'r', studentId: 'a', levelId: 1, startedAt: 100, durationMs: 60_000, input: 'screen', points: 50, stars: 2, answers: [], ...extra });
 const times = (n, value) => Array.from({ length: n }, () => value);
 
 test('noteStats puts the weakest note first, across rounds', () => {
@@ -26,7 +26,7 @@ test('summarise adds everything up', () => {
     round({ startedAt: 500, points: 12, durationMs: 60_000, answers: [answer(60, { cue: 'sheet', tint: false, ms: 2000 }), answer(64, { cue: 'colour', hinted: true })] }),
   ];
   assert.deepEqual(summarise(rounds), {
-    rounds: 2, notes: 4, accuracy: 0.5, minutes: 2.5, points: 42, lastPlayed: 900,
+    rounds: 2, notes: 4, accuracy: 0.5, minutes: 2.5, lastPlayed: 900,
     cues: {
       colour: { asked: 2, accuracy: 0.5, avgMs: 1000 },
       letter: { asked: 0, accuracy: 0, avgMs: 0 },
@@ -40,7 +40,7 @@ test('summarise adds everything up', () => {
 test('summarise of a student who never played has zeros, not NaN', () => {
   const nothing = { asked: 0, accuracy: 0, avgMs: 0 };
   assert.deepEqual(summarise([]), {
-    rounds: 0, notes: 0, accuracy: 0, minutes: 0, points: 0, lastPlayed: null,
+    rounds: 0, notes: 0, accuracy: 0, minutes: 0, lastPlayed: null,
     cues: { colour: nothing, letter: nothing, tinted: nothing, black: nothing }, weakest: [],
   });
 });
@@ -53,7 +53,7 @@ test('summarise: an unfinished round is no round, but its notes and minutes coun
   const unfinished = round({ startedAt: 900, unfinished: true, points: 0, stars: 0, durationMs: 30_000, answers: times(3, answer(62, { misses: 1 })) });
   const finished = round({ startedAt: 500, answers: [answer(60)] });
   const both = summarise([finished, unfinished]);
-  assert.deepEqual([both.rounds, both.lastPlayed, both.points], [1, 500, 50]);
+  assert.deepEqual([both.rounds, both.lastPlayed], [1, 500]);
   assert.deepEqual([both.notes, both.accuracy, both.minutes, both.weakest], [4, 0.25, 1.5, [62]]);
   assert.deepEqual(summarise([unfinished]).lastPlayed, null);
 });
@@ -85,6 +85,8 @@ test('weakest: at most three notes, asked three times or more, below 80%', () =>
     ...times(1, missed(67)), ...times(3, answer(67)), // weak, but the fourth in line
   ];
   assert.deepEqual(summarise([round({ answers })]).weakest, [62, 64, 65]);
+  const only = midi => summarise([round({ answers: answers.filter(one => one.midi === midi) })]).weakest;
+  assert.deepEqual([only(60), only(67)], [[], [67]], '80% is good, 75% is weak');
 });
 
 // ---------------------------------------------------------------- what was played instead
@@ -134,15 +136,15 @@ test('leaderboard: most points first, ties share a rank, no rounds comes last wi
     round({ studentId: 'dan', points: 10 }),
     round({ studentId: 'removed', points: 999 }),
   ];
-  const rows = leaderboard(students, rounds).map(row => [row.student.id, row.points, row.rounds, row.rank]);
-  assert.deepEqual(rows, [['bob', 120, 1, 1], ['ann', 80, 2, 2], ['cat', 80, 1, 2], ['dan', 10, 1, 4], ['zero', 0, 0, 5]]);
+  const rows = leaderboard(students, rounds).map(row => [row.student.id, row.points, row.rank]);
+  assert.deepEqual(rows, [['bob', 120, 1], ['ann', 80, 2], ['cat', 80, 2], ['dan', 10, 4], ['zero', 0, 5]]);
   assert.deepEqual(students.map(s => s.id), ['zero', 'ann', 'bob', 'cat', 'dan'], 'the list handed in keeps its order');
 });
 
 test('leaderboard: `since` counts a round that starts at exactly that moment', () => {
   const rounds = [round({ startedAt: 999, points: 10 }), round({ startedAt: 1000, points: 20 }), round({ startedAt: 1001, points: 30 })];
   const [row] = leaderboard([student('a')], rounds, { since: 1000 });
-  assert.deepEqual([row.points, row.rounds], [50, 2]);
+  assert.equal(row.points, 50);
   assert.deepEqual(leaderboard([], rounds), []);
 });
 
@@ -165,13 +167,13 @@ test('leaderboard by days: practising often beats playing a lot on one day', () 
 test('leaderboard by days looks only at this week', () => {
   const rounds = [...fullDay('a', 20), ...fullDay('a', 21), ...fullDay('a', 22)]; // Sunday, Monday, Tuesday
   const [row] = leaderboard([student('a')], rounds, { by: 'days', since: startOfWeek(new Date(2026, 11, 23)) });
-  assert.deepEqual([row.days, row.points, row.rounds], [2, 60, 6]);
+  assert.deepEqual([row.days, row.points], [2, 60]);
 });
 
 test('leaderboard: unfinished rounds never count', () => {
   const rounds = [...fullDay('a', 21).slice(1), round({ unfinished: true, startedAt: new Date(2026, 11, 21, 17).getTime(), points: 0 })];
   const [row] = leaderboard([student('a')], rounds, { by: 'days' });
-  assert.deepEqual([row.days, row.points, row.rounds], [0, 20, 2]);
+  assert.deepEqual([row.days, row.points], [0, 20]);
 });
 
 test('the week starts on Monday at midnight, also when today is Sunday or Monday', () => {

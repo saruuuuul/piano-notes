@@ -11,7 +11,7 @@ const NOW = at(22, 20);
 
 const student = extra => ({ id: 'a', openLevel: 6, stars: {}, createdAt: at(1), coloursOff: false, homework: null, ...extra });
 const homework = extra => ({ id: 'homework-1', givenAt: at(21, 12), days: 4, notes: [60, 62], ...extra });
-const round = extra => ({ id: 'r', studentId: 'a', levelId: 4, startedAt: at(22), durationMs: 60_000, input: 'screen', points: 50, stars: 3, bestStreak: 3, answers: [], ...extra });
+const round = extra => ({ id: 'r', studentId: 'a', levelId: 6, startedAt: at(22), durationMs: 60_000, input: 'screen', points: 50, stars: 3, answers: [], ...extra });
 const times = (n, value) => Array.from({ length: n }, () => value);
 
 const right = (midi, extra) => ({ midi, cue: 'letter', clef: 'treble', prefer: 'sharp', ms: 1000, misses: 0, hinted: false, ...extra });
@@ -91,33 +91,26 @@ test('no-practice: homework that went home gets a week, because nothing can arri
   const given = { homework: homework({ givenAt: at(14, 17), sentHome: true }) };
   assert.equal(nextStep(student(given), [], at(17, 17)).childsTurn, true);
   assert.equal(kindAt(given, [], at(17, 17)), 'fine', 'after three days');
-  assert.equal(kindAt(given, [], at(21, 16, 59)), 'fine', 'just before the next lesson');
-  assert.equal(kindAt(given, [], at(21, 17)), 'no-practice', 'in the next lesson it is time to ask');
+  assert.equal(kindAt(given, [], at(20, 23, 59)), 'fine', 'the evening before the next lesson');
+  assert.equal(kindAt(given, [], at(21, 16)), 'no-practice', 'the next lesson begins an hour before the homework was given');
 });
 
 test('no-practice: an unfinished round is not enough', () => {
+  const child = { homework: homework({ givenAt: at(21, 12) }) };
   const rounds = [round({ startedAt: at(22), unfinished: true, points: 0, stars: 0 })];
-  assert.deepEqual(nextStep(student(), rounds, at(23)), { kind: 'no-practice', lastPlayed: null, homework: null, childsTurn: false });
+  assert.deepEqual(nextStep(student(child), rounds, at(23)), { kind: 'no-practice', lastPlayed: null, homework: null, childsTurn: true });
 });
 
-test('no-practice: without homework the week starts on Monday at midnight', () => {
+test('no-practice: without homework nobody asked the child to practise, so only a whole week counts', () => {
   const sunday = [round({ startedAt: at(20, 23, 59) })];
-  assert.equal(kindAt({}, sunday, at(22, 23, 59)), 'fine', 'on Tuesday it is too early to say');
-  assert.equal(kindAt({}, sunday, at(23, 0)), 'no-practice');
-  assert.equal(kindAt({}, [round({ startedAt: at(21, 0) })], at(23, 0)), 'fine');
+  assert.equal(kindAt({}, sunday, at(26, 23, 59)), 'fine');
+  assert.equal(kindAt({}, sunday, at(27, 0)), 'no-practice');
 });
 
-test('no-practice: a new student gets two days as well', () => {
-  const isNew = { createdAt: at(23, 15) }; // Wednesday, in the middle of the week
-  assert.equal(kindAt(isNew, [], at(23, 15, 1)), 'fine');
-  assert.equal(kindAt(isNew, [], at(25, 14, 59)), 'fine');
-  assert.equal(kindAt(isNew, [], at(25, 15)), 'no-practice');
-});
-
-test('no-practice: a new week does not hide a child who stopped long ago', () => {
-  const rounds = [round({ startedAt: at(14, 18) })]; // Monday a week ago
-  assert.equal(kindAt({}, rounds, at(21, 17, 59)), 'fine');
-  assert.equal(kindAt({}, rounds, at(21, 18)), 'no-practice');
+test('no-practice: a new student gets a week as well', () => {
+  const isNew = { createdAt: at(16, 15) };
+  assert.equal(kindAt(isNew, [], at(22, 23, 59)), 'fine');
+  assert.equal(kindAt(isNew, [], at(23, 0)), 'no-practice');
 });
 
 test('no-practice: homework that was done long ago does not hide it either', () => {
@@ -250,8 +243,20 @@ test('mix-up: the homework stays between C3 and G5, and above middle C for a chi
   assert.deepEqual(homeworkFor(33), [65, 69], 'an A far down the piano');
   assert.deepEqual(homeworkFor(57), [65, 69]);
   assert.deepEqual(homeworkFor(105), [65, 69], 'and one far up');
-  assert.deepEqual(homeworkFor(57, [right(50)]), [57, 65], 'here the child knows the left hand');
-  assert.deepEqual(homeworkFor(33, [right(48)]), [57, 65]);
+  assert.deepEqual(homeworkFor(57, [right(50)]), [65, 69], 'the nearest A, also for a child who knows the left hand');
+  const inLeftHand = played => stepFor(times(3, wrong(53, played, { clef: 'bass' }))).homework.notes;
+  assert.deepEqual([inLeftHand(57), inLeftHand(81), inLeftHand(33)], [[53, 57], [53, 57], [53, 57]]);
+  // Middle C is far from G, but on the first levels the C above it is still a new note.
+  const takesCforG = others => stepFor([...times(3, wrong(67, 60)), ...others]).homework.notes;
+  assert.deepEqual(takesCforG([]), [60, 67]);
+  assert.deepEqual(takesCforG([right(72)]), [67, 72], 'this child knows the high C');
+});
+
+test('mix-up: a child who plays all kinds of wrong keys is guessing', () => {
+  const kind = (...others) => stepFor([...times(3, wrong(65, 69)), ...others.map(played => wrong(65, played))]).kind;
+  assert.equal(kind(60, 62), 'mix-up', 'three of five wrong keys were an A');
+  assert.equal(kind(60, 62, 64), 'weak-notes', 'only half of them');
+  assert.equal(kind(53, 53, 53, 66), 'mix-up', 'another octave and a slip to a black key are no other letters');
 });
 
 test('mix-up: colours that some children cannot tell apart', () => {
@@ -304,12 +309,14 @@ test('needs-colour: the limits', () => {
 });
 
 test('needs-colour: letter cards do not count as reading', () => {
-  assert.equal(stepFor([...readsInColour, ...failsInBlack.map(answer => ({ ...answer, cue: 'letter' }))]).kind, 'fine');
+  assert.notEqual(stepFor([...readsInColour, ...failsInBlack.map(answer => ({ ...answer, cue: 'letter' }))]).kind, 'needs-colour');
 });
 
 test('needs-colour: new notes are hard because they are new, not because they are black', () => {
   const leftHand = [48, 50, 52, 53, 55, 57].map(midi => wrong(midi, null, { ...black, clef: 'bass' }));
-  assert.equal(stepFor([...readsInColour, ...leftHand], { child: { openLevel: 8 } }).kind, 'fine');
+  assert.notEqual(stepFor([...readsInColour, ...leftHand], { child: { openLevel: 8 } }).kind, 'needs-colour');
+  const higher = [69, 71, 72, 74, 76].map(midi => wrong(midi, null, black));
+  assert.notEqual(stepFor([...readsInColour, ...higher], { child: { openLevel: 8 } }).kind, 'needs-colour', 'new notes on the same staff');
   const middleCBelow = times(5, wrong(60, null, { ...black, clef: 'bass' }));
   assert.equal(stepFor([...readsInColour, ...middleCBelow], { child: { openLevel: 8 } }).kind, 'weak-notes');
 });
@@ -362,7 +369,22 @@ test('weak-notes: what goes well since the homework is not weak any more', () =>
   assert.deepEqual(weakestAfter(times(3, right(60)), student()), [60, 62, 67], 'without homework everything counts');
 });
 
-// ---------------------------------------------------------------- 6. fine, and the order
+// ---------------------------------------------------------------- 6. too early, the next level, fine, and the order
+
+test('too-early: many mistakes, but no note was asked often enough', () => {
+  const once = staffNotes.map((midi, i) => (i < 3 ? wrong(midi) : right(midi)));
+  assert.deepEqual(stepFor(once), { kind: 'too-early', homework: null, childsTurn: false });
+  assert.equal(stepFor(staffNotes.map((midi, i) => (i < 1 ? wrong(midi) : right(midi)))).kind, 'fine', '4 of 5 is good');
+  assert.equal(stepFor([wrong(60), wrong(62)]).kind, 'fine', 'two answers say nothing at all');
+});
+
+test('next-level: all goes well, but never on the highest open level', () => {
+  const easy = round({ levelId: 1, answers: staffNotes.map(midi => right(midi)) });
+  assert.deepEqual(nextStep(student(), [easy], NOW), { kind: 'next-level', levelId: 6, homework: { levelId: 6 }, childsTurn: false });
+  assert.equal(kindAt({}, [easy, round()], NOW), 'fine', 'it was tried');
+  assert.equal(kindAt({}, [round(), ...times(20, easy)], NOW), 'next-level', 'but that was long ago');
+  assert.equal(kindAt({ openLevel: 1 }, [easy], NOW), 'fine');
+});
 
 test('fine: everything goes well, or there is nothing to say yet', () => {
   const fine = { kind: 'fine', homework: null, childsTurn: false };
@@ -372,22 +394,25 @@ test('fine: everything goes well, or there is nothing to say yet', () => {
 
 test('very old rounds without details, and students of the first version', () => {
   const { homework: none, coloursOff, ...old } = student();
-  assert.equal(nextStep(old, times(30, round({ levelId: 5 })), NOW).kind, 'fine');
+  assert.equal(nextStep(old, times(30, round()), NOW).kind, 'fine');
   assert.deepEqual(nextStep(old, times(30, oneStar()), NOW).homework, { levelId: 5 });
 });
 
 test('the first rule that fits wins', () => {
   const stuckRounds = times(3, oneStar());
-  const mixedUp = round({ answers: times(3, wrong(71, 72)) });
-  const inColour = round({ answers: readsInColour });
-  const inBlack = round({ answers: [...failsInBlack, ...times(3, wrong(69))] });
+  // On another level, so that the three tries on the open level stay the latest there.
+  const mixedUp = round({ levelId: 4, answers: times(3, wrong(71, 72)) });
+  const inColour = round({ levelId: 4, answers: readsInColour });
+  const inBlack = round({ levelId: 4, answers: [...failsInBlack, ...times(3, wrong(69))] });
   const all = [...stuckRounds, mixedUp, inColour, inBlack];
   assert.equal(kindAt({}, all, at(30)), 'no-practice');
   assert.equal(kindAt({}, all, NOW), 'stuck');
   assert.equal(kindAt({}, all.slice(1), NOW), 'mix-up');
   assert.equal(kindAt({}, [inColour, inBlack], NOW), 'needs-colour');
   assert.equal(kindAt({}, [inBlack], NOW), 'weak-notes');
-  assert.equal(kindAt({}, [inColour], NOW), 'fine');
+  assert.equal(kindAt({}, [round({ levelId: 4, answers: [wrong(60), wrong(62), wrong(64)] })], NOW), 'too-early');
+  assert.equal(kindAt({}, [inColour], NOW), 'next-level');
+  assert.equal(kindAt({}, [inColour, round()], NOW), 'fine');
 });
 
 // ---------------------------------------------------------------- homework that is there already

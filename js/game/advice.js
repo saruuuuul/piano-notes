@@ -13,13 +13,15 @@
 //                   colours: true when the colours may be the reason
 //   'needs-colour'  -
 //   'weak-notes'    notes: up to three, the weakest first
+//   'too-early'     -
+//   'next-level'    levelId
 //   'fine'          -
 
 import { isBlack, label, pitchClass } from '../music/notes.js';
 import { homeworkProgress, isFinished, practiceDays } from './homework.js';
 import { LEVELS, levelFor } from './levels.js';
 import {
-  ENOUGH_TRIES, commonestMistake, knowsTheKey, measure, noteStats, startOfWeek, summarise, wasTinted,
+  ENOUGH_TRIES, commonestMistake, isWeak, knowsTheKey, measure, noteStats, playedWrongLetter, startOfWeek, summarise, wasTinted,
 } from './stats.js';
 
 // ---------------------------------------------------------------- the limits, all in one place
@@ -27,8 +29,8 @@ import {
 /** Only the newest rounds count. What was hard in autumn may be easy in spring. */
 export const LATEST_ROUNDS = 20;
 
-const QUIET_AFTER_LESSON = 2; // whole days without a finished round, from the lesson on
-const QUIET_ANY_TIME = 7;     // the same, but counted from the last round
+const QUIET_AFTER_LESSON = 2; // whole days without a finished round, from the homework on
+const QUIET_ANY_TIME = 7;     // calendar days without anything new, with or without homework
 
 const TRIES = 3;              // so many rounds on the open level ...
 const GOOD_STARS = 2;         // ... with fewer stars than this
@@ -131,11 +133,11 @@ export function homeworkWith(student, notes) {
 /** A black key in place of a white one is a slip of the finger. Nobody reads F as F sharp. */
 const isSlip = ({ midi, played }) => played !== undefined && isBlack(played) && !isBlack(midi);
 
-/** The same letter in an octave between `lowest` and `highest`. */
-function moveBetween(lowest, midi, highest) {
-  while (midi < lowest) midi += 12;
-  while (midi > highest) midi -= 12;
-  return midi;
+/** The same letter as near as possible to `target`, but only on the keys from `lowest` to `highest`. */
+function bringNear(midi, target, lowest, highest) {
+  const distance = key => Math.abs(key - target);
+  const keys = Array.from({ length: highest - lowest + 1 }, (_, i) => lowest + i);
+  return keys.filter(key => pitchClass(key) === pitchClass(midi)).sort((a, b) => distance(a) - distance(b))[0];
 }
 
 /** Is all of this in the homework that the child has already? */
@@ -148,17 +150,18 @@ function isIn(homework, { levelId, notes }) {
 
 /** Nothing since the lesson, or nothing for a week. */
 function noPractice(student, rounds, now) {
+  const { homework } = student;
   const { lastPlayed } = summarise(rounds);
-  // A new student cannot have practised before the teacher added them.
-  const start = Math.max(lastLesson(student, now), student.createdAt);
   // Homework that went home as a link is played on another device. Nothing can arrive here before the
   // child sends the results, so two quiet days mean nothing. After a week it is time to ask.
-  const nothingSinceLesson = !student.homework?.sentHome
-    && (lastPlayed ?? 0) < start && now >= daysLater(start, QUIET_AFTER_LESSON);
-  // Without this second look, every Monday would make a child who stopped weeks ago look fine again,
-  // and so would homework that was done long ago.
-  const lastNews = Math.max(lastPlayed ?? 0, student.homework?.givenAt ?? 0, student.createdAt);
-  const nothingForAWeek = now >= daysLater(lastNews, QUIET_ANY_TIME);
+  // And without homework nobody asked the child to practise.
+  const isExpected = homework && !homework.sentHome;
+  const nothingSinceLesson = isExpected
+    && (lastPlayed ?? 0) < homework.givenAt && now >= daysLater(homework.givenAt, QUIET_AFTER_LESSON);
+  // A week is counted in calendar days. The next lesson is seven days later, but it often begins a few
+  // minutes before the time when the homework was given.
+  const lastNews = Math.max(lastPlayed ?? 0, homework?.givenAt ?? 0, student.createdAt);
+  const nothingForAWeek = now >= daysLater(new Date(lastNews).setHours(0, 0, 0, 0), QUIET_ANY_TIME);
   return nothingSinceLesson || nothingForAWeek ? { kind: 'no-practice', lastPlayed, homework: null } : null;
 }
 
@@ -189,12 +192,18 @@ function mixUps(student, rounds) {
     .filter(knowsTheKey)
     .flatMap(round => round.answers.map(answer => ({ ...answer, inColour: showedColour(round, answer) })))
     .filter(answer => !(student.coloursOff && answer.inColour));
-  // A child who was never asked for a note below middle C gets none down there as homework either.
-  const lowest = Math.max(LOWEST, Math.min(MIDDLE_C, ...answers.map(answer => answer.midi)));
+  // Homework stays on the keys that the child was asked for, and at least on the octave from middle C.
+  // So nobody gets a note far down or far up that they have not met yet.
+  const known = answers.map(answer => answer.midi);
+  const lowest = Math.max(LOWEST, Math.min(MIDDLE_C, ...known));
+  const highest = Math.min(HIGHEST, Math.max(MIDDLE_C + 11, ...known));
 
   const mistakesWith = letter => {
     const newest = answers.filter(answer => pitchClass(answer.midi) === letter).slice(-LATEST_ANSWERS);
-    return commonestMistake(newest.filter(answer => !isSlip(answer)));
+    const mistakes = commonestMistake(newest.filter(answer => !isSlip(answer)));
+    // A mix-up is ONE wrong letter. A child who plays all kinds of wrong letters is guessing.
+    const isMixUp = mistakes.length > newest.filter(playedWrongLetter).length / 2;
+    return isMixUp ? mistakes : [];
   };
 
   function toStep(mistakes) {
@@ -202,7 +211,7 @@ function mixUps(student, rounds) {
     const pair = [label(asked), label(played)].sort().join('');
     const colours = COLOURS_ALIKE.includes(pair) && mistakes.filter(({ inColour }) => inColour).length >= mistakes.length / 2;
     // On colour and letter cards any octave is right, so the wrong key may be far away. Bring it near.
-    const both = [asked, played].map(midi => moveBetween(lowest, midi, HIGHEST));
+    const both = [asked, played].map(midi => bringNear(midi, asked, lowest, highest));
     // More practice does not help eyes that cannot see the difference. The colours have to go first.
     const homework = colours ? null : homeworkWith(student, both);
     return { kind: 'mix-up', asked, played, prefer, colours, homework };
@@ -238,6 +247,18 @@ function weakNotes(student, rounds) {
   return notes.length ? { kind: 'weak-notes', notes, homework: homeworkWith(student, notes) } : null;
 }
 
+/** Many mistakes, but too few answers for each note to say which ones are hard. */
+function tooEarly(student, rounds) {
+  const answers = newestRounds(student, rounds).flatMap(round => round.answers);
+  return isWeak(measure(answers)) ? { kind: 'too-early', homework: null } : null;
+}
+
+/** All goes well, but the child has not tried the highest open level lately. */
+function nextLevel({ openLevel }, rounds) {
+  const wasPlayed = latest(rounds).some(({ levelId }) => levelId === openLevel);
+  return rounds.length > 0 && !wasPlayed ? { kind: 'next-level', levelId: openLevel, homework: { levelId: openLevel } } : null;
+}
+
 // ---------------------------------------------------------------- the one next step
 
 /**
@@ -261,6 +282,8 @@ export function nextStep(student, rounds, now) {
     ?? mixed[0]
     ?? needsColour(student, rounds)
     ?? weakNotes(student, rounds)
+    ?? tooEarly(student, rounds)
+    ?? nextLevel(student, rounds)
     ?? { kind: 'fine', homework: null };
 
   const { homework } = student;

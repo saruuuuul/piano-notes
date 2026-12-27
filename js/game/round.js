@@ -100,18 +100,11 @@ function starsFor(answers) {
  * round that arrives from another device gets exactly what it would have got here.
  * @param {object[]} answers all answers of a FINISHED round. An unfinished one is worth nothing.
  * @param {{pace: number}} level the level it was played on. Only its pace is needed.
- * @returns {{points: number, stars: 1|2|3, bestStreak: number}}
+ * @returns {{points: number, stars: 1|2|3}}
  */
 export function rate(answers, level) {
-  let points = 0;
-  let streak = 0;
-  let bestStreak = 0;
-  for (const answer of answers) {
-    points += pointsFor(answer, level.pace);
-    streak = rightFirstTime(answer) ? streak + 1 : 0;
-    bestStreak = Math.max(bestStreak, streak);
-  }
-  return { points, stars: starsFor(answers), bestStreak };
+  const points = answers.reduce((sum, answer) => sum + pointsFor(answer, level.pace), 0);
+  return { points, stars: starsFor(answers) };
 }
 
 /**

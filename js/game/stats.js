@@ -77,7 +77,6 @@ export function summarise(rounds) {
     notes: answers.length,
     accuracy: measure(answers).accuracy,
     minutes: sum(rounds.map(round => round.durationMs)) / 60_000,
-    points: sum(rounds.map(round => round.points)),
     lastPlayed: finished.length ? Math.max(...finished.map(round => round.startedAt)) : null,
     cues: Object.fromEntries(CARDS.map(card => [card, cardStats(card)])),
     weakest: noteStats(rounds)
@@ -93,13 +92,16 @@ export function summarise(rounds) {
  */
 export const knowsTheKey = round => round.input !== 'mic';
 
+/** The first wrong key had another letter than the note. The right letter in the wrong octave is not a wrong letter. */
+export const playedWrongLetter = ({ midi, played }) => played !== undefined && pitchClass(played) !== pitchClass(midi);
+
 /**
  * Which wrong letter was played most often in these answers? Gives all answers with that mistake,
- * oldest first, or an empty list. The right letter in the wrong octave is not a wrong letter.
+ * oldest first, or an empty list.
  */
 export function commonestMistake(answers) {
   const letterPlayed = answer => pitchClass(answer.played);
-  const wrong = answers.filter(answer => answer.played !== undefined && letterPlayed(answer) !== pitchClass(answer.midi));
+  const wrong = answers.filter(playedWrongLetter);
   const groups = wrong.map(one => wrong.filter(other => letterPlayed(other) === letterPlayed(one)));
   // ">=" means: when two mistakes are equally common, the newest one wins.
   return groups.reduce((most, group) => (group.length >= most.length ? group : most), []);
@@ -128,7 +130,7 @@ export function playedInstead(rounds, midi) {
 export function leaderboard(students, rounds, { since = 0, by = 'points' } = {}) {
   const rows = students.map(student => {
     const own = rounds.filter(round => round.studentId === student.id && isFinished(round) && round.startedAt >= since);
-    return { student, points: sum(own.map(round => round.points)), days: practiceDays(own), rounds: own.length };
+    return { student, points: sum(own.map(round => round.points)), days: practiceDays(own) };
   });
   rows.sort((a, b) => b[by] - a[by]);
   // Your rank is the place of the first row with the same number as yours.

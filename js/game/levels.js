@@ -7,10 +7,10 @@
 //   notes     the keys that can be asked for (MIDI numbers, 60 = middle C)
 //   cues      how a note may be shown: 'colour', 'letter' or 'sheet'. They are mixed evenly.
 //   tint      true = the note on the sheet music is drawn in its colour
-//   guide     help on the on-screen keys:
+//   guide     help on the on-screen keys. In the end the right key always glows, see HELP in practice.js:
 //               'always'  stickers stay on the keys
-//               'stuck'   nothing at first, the right key glows after a mistake or a long wait
-//               'never'   no help
+//               'stuck'   no stickers, the right key glows after two mistakes or a long wait
+//               'never'   no stickers, it glows only after five mistakes or a very long wait
 //   keys      first and last key drawn on the screen
 //   questions how many notes in one round, at most 40 (longer rounds do not fit into a link or a backup copy)
 //   pace      seconds per note that still earn the full speed bonus

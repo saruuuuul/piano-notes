@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { homeworkLevel, isHomeworkRound } from '../js/game/homework.js';
+import { HOMEWORK_PACE, homeworkLevel, isHomeworkRound } from '../js/game/homework.js';
 import { LEVELS, levelById, levelFor } from '../js/game/levels.js';
 import { createRound, rate } from '../js/game/round.js';
 import { wasTinted } from '../js/game/stats.js';
@@ -37,10 +37,13 @@ const STUDENT = {
 const roundId = (startedAt, chance = 'k3j2h1g0') => `round-${startedAt.toString(36)}-${chance}`;
 const ANSWER = { midi: 60, cue: 'sheet', clef: 'treble', prefer: 'sharp', ms: 1500, misses: 1, hinted: false, tint: true, played: 62 };
 
+/** Chosen notes belong to no level, but they have a pace too. */
+const levelPlayed = levelId => levelById(levelId) ?? { pace: HOMEWORK_PACE };
+
 /** A round in the shape the store saves, with points and stars that belong to its answers. */
 function makeRound({ startedAt = NOW - DAY, answers = [ANSWER], levelId = 5, ...extra } = {}) {
   const round = { id: roundId(startedAt), studentId: STUDENT.id, levelId, startedAt, durationMs: 60_000, input: 'midi', answers };
-  return { ...round, ...rate(answers, levelById(levelId ?? STUDENT.openLevel)), ...extra };
+  return { ...round, ...rate(answers, levelPlayed(levelId)), ...extra };
 }
 
 /** Let a made-up child play a real round. `skill` is the chance to be right first time. */
@@ -60,8 +63,11 @@ function play(student, { levelId, startedAt, random, skill = 0.7, input = 'midi'
   return round.summary({ studentId: student.id, input, startedAt, homeworkId: forHomework ? student.homework.id : undefined });
 }
 
-/** What a round looks like after its journey: a little rounder, and complete where an old one had gaps. */
-function afterJourney(round, { homework, openLevel }) {
+/**
+ * What a round looks like after its journey: a little rounder, and complete where an old one had gaps.
+ * The first version also saved the best streak of a round. Nothing needs it, so it stays at home.
+ */
+function afterJourney(round, { homework }) {
   const answers = round.answers.map(answer => {
     const { tint, ...others } = answer;
     return {
@@ -72,10 +78,10 @@ function afterJourney(round, { homework, openLevel }) {
       ...(answer.cue === 'sheet' && { tint: wasTinted(round, answer) }),
     };
   });
-  const { homeworkId, ...others } = round;
+  const { homeworkId, bestStreak, ...others } = round;
   const travelled = { ...others, answers, durationMs: Math.round(round.durationMs / 1000) * 1000 };
   if (homeworkId && homeworkId === homework?.id) travelled.homeworkId = homeworkId;
-  if (!round.unfinished) travelled.points = rate(answers, levelById(round.levelId ?? openLevel)).points;
+  if (!round.unfinished) travelled.points = rate(answers, levelPlayed(round.levelId)).points;
   return travelled;
 }
 
@@ -131,7 +137,7 @@ test('hundreds of played rounds come back the same, apart from the rounding', ()
     assert.match(letter, /^r1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{5}$/);
     const back = readLetter(letter, NOW);
     assert.deepEqual(back, {
-      kind: 'results', studentId: student.id, homeworkId: homework?.id ?? null,
+      kind: 'results', studentId: student.id, openLevel, homeworkId: homework?.id ?? null,
       rounds: rounds.map(round => afterJourney(round, student)),
     });
     back.rounds.forEach((round, place) => {
@@ -196,15 +202,23 @@ test('points and stars are worked out again, and an unfinished round has none', 
   const cheated = makeRound({ answers: [right, ANSWER, ANSWER], points: 9999, stars: 3 });
   const unfinished = makeRound({ answers: [right, right, right], unfinished: true, points: 0, stars: 0, startedAt: NOW });
   const [first, second] = readLetter(writeResults(STUDENT, [cheated, unfinished], NOW), NOW).rounds;
-  assert.deepEqual([first.points, first.stars, first.bestStreak], [15 + 4 + 4, 1, 1]);
-  assert.deepEqual([second.points, second.stars, second.bestStreak, second.unfinished], [0, 0, 3, true]);
+  assert.deepEqual([first.points, first.stars], [15 + 4 + 4, 1]);
+  assert.deepEqual([second.points, second.stars, second.unfinished], [0, 0, true]);
 });
 
-test('chosen notes are rated at the pace of the highest open level', () => {
-  // Four seconds is quick on level 1 and slow on level 10.
-  const round = makeRound({ levelId: null, answers: [{ ...ANSWER, misses: 0, ms: 4000 }] });
-  const pointsAt = openLevel => readLetter(writeResults({ ...STUDENT, openLevel }, [round], NOW), NOW).rounds[0].points;
-  assert.deepEqual([pointsAt(1), pointsAt(10)], [15, 12]);
+test('chosen notes are worth the same, also when a higher level has opened since', () => {
+  const homework = { ...BY_NOTES, notes: [60, 64, 67] };
+  const round = play({ ...STUDENT, openLevel: 6, homework }, { levelId: null, startedAt: NOW, random: seeded(3), skill: 1 });
+  for (const openLevel of [6, 10]) {
+    const [back] = readLetter(writeResults({ ...STUDENT, openLevel, homework }, [round], NOW), NOW).rounds;
+    assert.ok(Math.abs(back.points - round.points) <= 3, `${back.points} and ${round.points}`);
+  }
+});
+
+test('the highest open level travels with the results, and an impossible one is refused', () => {
+  const letter = writeResults({ ...STUDENT, openLevel: 7 }, [makeRound()], NOW);
+  assert.equal(readLetter(letter, NOW).openLevel, 7);
+  for (const openLevel of [0, 11, 63]) assert.equal(readLetter(forge(letter, numbers => { numbers.openLevel = openLevel; }), NOW).kind, 'broken');
 });
 
 // ---------------------------------------------------------------- the length, and what travels

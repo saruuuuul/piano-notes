@@ -54,6 +54,9 @@ Homework connects one lesson with the next. This is what the teacher taps. The M
 5. **Before the next lesson**, open that link, enter your PIN and tap "Add" (Нэмэх). "Since the last lesson" now shows the
    practice, and "Next step" starts the circle again.
 
+Forgot to send before new homework came? The next results link carries the rounds of the eight days before the homework too,
+and your device skips what it has already.
+
 No suggestion on the page? "Give homework" is always there: choose a level or a few notes, and 3, 4 or 5 days. When
 everybody plays on the teacher's device, nothing has to be sent: the rounds are there already.
 
@@ -125,7 +128,7 @@ says which. To add a third language, copy the folder `en`, translate its three f
 - **A link opened inside a chat app may stay there.** Some chat apps open links in their own small browser, which keeps
   its own data. Then the child should always open the app the same way, or open the link in the normal browser at once.
 - **Links between real phones are not tested yet.** They were tested between two separate browsers on one computer.
-  A link with 40 rounds has 3,700 to 5,700 characters, and some ways to send a message may cut it off. The app notices that.
+  A link with 40 rounds has up to 5,700 characters, and some ways to send a message may cut it off. The app notices that.
 - **The teacher PIN is only a children's lock.** It is not real security, and a forgotten PIN cannot be reset without
   deleting the data. A backup copy brings the students back.
 - **The numbers are sensible defaults, not research results.** Three rounds make a practice day (`js/game/homework.js`),

@@ -153,5 +153,18 @@ export default async function home(ctx, { levelId } = {}) {
     homework && homeworkCard(student, progress, () => ctx.go('practice', { homework: true })),
     path);
 
-  return { el, leave: () => watcher.disconnect() };
+  // The app often stays open on the phone overnight. In the morning the sun of yesterday must go down.
+  const today = new Date().toDateString();
+  const wakeUp = () => {
+    if (!document.hidden && new Date().toDateString() !== today) ctx.go('home', { levelId });
+  };
+  document.addEventListener('visibilitychange', wakeUp);
+
+  return {
+    el,
+    leave() {
+      watcher.disconnect();
+      document.removeEventListener('visibilitychange', wakeUp);
+    },
+  };
 }

@@ -16,7 +16,10 @@ export const ROUNDS_FOR_A_DAY = 3;
 /** On how many days should the child practise? The teacher chooses one of these. */
 export const DAYS_TO_CHOOSE = [3, 4, 5];
 
-const QUESTIONS = 12; // in a round with chosen notes
+// For a round with chosen notes
+const QUESTIONS = 12;
+/** Seconds per note, see `pace` in levels.js. As calm as on level 1, because the teacher chose what is hard. */
+export const HOMEWORK_PACE = 5;
 
 /** Did the child play this round to the end? If not, only its notes and its minutes count. */
 export const isFinished = round => !round.unfinished;
@@ -76,14 +79,14 @@ function colourCardsWork(notes, cues) {
 }
 
 /**
- * The level the child plays for homework. Chosen notes borrow everything else (the cards, the help
- * and the pace) from the highest open level, so the child knows how it works.
+ * The level the child plays for homework. Chosen notes borrow the cards and the help from the highest
+ * open level, so the child knows how it works.
  * @param {object} student a student with homework
  */
 export function homeworkLevel(student) {
   const { levelId, notes } = student.homework;
   if (levelId) return levelFor(student, levelId);
   const own = levelFor(student, student.openLevel);
-  const level = { ...own, id: null, name: '', notes, keys: keysAround(notes), questions: QUESTIONS };
+  const level = { ...own, id: null, name: '', notes, keys: keysAround(notes), questions: QUESTIONS, pace: HOMEWORK_PACE };
   return colourCardsWork(notes, level.cues) ? level : withLetterCards(level);
 }

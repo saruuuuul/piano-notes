@@ -37,7 +37,8 @@ export default async function results(ctx, { round, unlocked, levelId }) {
   const done = progress && (progress.todayDone || progress.allDone);
 
   // The level after this one, if it is open. Homework stays with its own notes until today is done.
-  const next = !progress && LEVELS.find(({ id }) => id === levelId + 1 && id <= student.openLevel);
+  // Chosen notes belong to no level (null), so nothing comes after them.
+  const next = !progress && levelId !== null && LEVELS.find(({ id }) => id === levelId + 1 && id <= student.openLevel);
 
   // The notes that needed another try, hardest first, shown the way they were asked.
   const toPractise = noteStats([round])

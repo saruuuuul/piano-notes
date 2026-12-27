@@ -75,6 +75,15 @@ function takeIn(data, student, round) {
   return giveStars(student, round);
 }
 
+/** The rounds from a link that are not here yet, or that the child has finished since the last link. */
+function newsIn(data, studentId, rounds) {
+  const here = new Map(data.rounds.map(round => [round.id, round]));
+  return rounds.filter(round => {
+    const known = here.get(round.id);
+    return !known || (known.studentId === studentId && known.unfinished && !round.unfinished);
+  });
+}
+
 /**
  * The same data, but the oldest rounds forget their note-by-note details, which take most of the space.
  * Half of the rounds that still have details lose them. Points, stars and minutes stay, so no student
@@ -281,24 +290,29 @@ export function createStore(storage = safeLocalStorage()) {
     },
 
     /**
-     * Results came by link, already checked. A round that is here already is skipped, so opening the
-     * same link twice changes nothing. Stars and levels follow the same rules as in saveRound.
-     * @returns {Promise<{student: object, added: number}>}
+     * Results came by link, already checked. Which of these rounds are not here yet? A link carries more
+     * than one week, so some of them may have come before.
      */
-    async addRounds(studentId, rounds) {
+    async onlyNew(studentId, rounds) {
+      return newsIn(read(), studentId, rounds);
+    },
+
+    /**
+     * Add them. Opening the same link twice changes nothing. Stars follow the same rules as in saveRound.
+     * @param {string} studentId
+     * @param {object[]} rounds
+     * @param {number} [openLevel] the highest open level on the child's device. Not every round travels, so
+     *   the one that opened a level may be missing here. The level never goes down.
+     */
+    async addRounds(studentId, rounds, openLevel = 1) {
       const data = read();
       const student = find(data, studentId);
-      let added = 0;
-      for (const round of oldestFirst(rounds)) {
-        const known = data.rounds.find(one => one.id === round.id);
-        // One thing is news about a known round: the child has finished it since the last link.
-        const isNews = !known || (known.studentId === studentId && known.unfinished && !round.unfinished);
-        if (!isNews) continue;
-        takeIn(data, student, { ...round, studentId });
-        added++;
-      }
+      const news = newsIn(data, studentId, rounds);
+      for (const round of oldestFirst(news)) takeIn(data, student, { ...round, studentId });
+      // An old link brings nothing new. Then it must not open a level again that the teacher has closed.
+      if (news.length > 0) student.openLevel = Math.max(student.openLevel, openLevel);
       save(data);
-      return { student: forScreens(student), added };
+      return { student: forScreens(student), added: news.length };
     },
 
     /** Rounds of one student, or of everybody, oldest first. */
@@ -328,12 +342,15 @@ export function createStore(storage = safeLocalStorage()) {
     },
 
     /**
-     * Only look into a copy: when was it made, how many students and rounds are in it?
+     * Only look into a copy: when was it made, how many students and rounds are in it, and how many
+     * rounds are here but not in the copy (`lost`)? Those would be gone after opening it.
      * @throws {Error} with `reason` 'not-a-copy' or 'too-new'
      */
     async readCopy(text) {
       const { savedAt, students, rounds } = parseCopy(text);
-      return { savedAt, students: students.length, rounds: rounds.length };
+      const inside = new Set(rounds.map(round => round.id));
+      const lost = read().rounds.filter(round => !inside.has(round.id)).length;
+      return { savedAt, students: students.length, rounds: rounds.length, lost };
     },
 
     /**

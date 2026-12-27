@@ -1,12 +1,11 @@
 // The parts that the pages of the teacher area share: the room, the buttons, the secret pictures.
 
 import { isBlack, label, pitchClass, spell, whiteKeys } from '../../music/notes.js';
+import { LONGEST_NAME } from '../../store/shape.js';
 import { T } from '../../strings/teacher.js';
 import { backButton } from '../../ui/back.js';
 import { h } from '../../ui/dom.js';
 import { AVATARS, PICTURES, avatar, icon, picture } from '../../ui/pictures.js';
-
-const LONGEST_NAME = 24;
 
 /** The room: a wall with the title, and below it a wooden desk with sheets of paper. */
 export function page({ back, title, portrait, actions }, ...sheets) {

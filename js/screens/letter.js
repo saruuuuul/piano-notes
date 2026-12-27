@@ -46,7 +46,9 @@ export default async function letter(ctx, params) {
       return {}; // app.js never shows this one, because the gate was asked for after it
     }
     if (!hasTeacher || !student) return problem(ctx, PROBLEMS.unknownStudent);
-    return { el: resultsPage(ctx, student, content.rounds) };
+    const news = await store.onlyNew(student.id, content.rounds);
+    if (news.length === 0) return problem(ctx, TEACHER.results.known, student);
+    return { el: resultsPage(ctx, student, news, content.openLevel) };
   }
 
   return problem(ctx, PROBLEMS.broken);

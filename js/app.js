@@ -67,6 +67,7 @@ const ctx = {
     stage.focus(); // so the Tab key and screen readers start at the top of the new screen
     window.scrollTo(0, 0);
     if (name !== 'who') catchBackButton();
+    showAddress(params.letter);
   },
 };
 
@@ -96,12 +97,22 @@ window.addEventListener('popstate', () => {
 // Homework and results come as a link: the address of the app, a #, and a letter (js/share/letter.js).
 // When the app is open already, the browser does not load it again. It only says that the address has
 // changed, with `popstate` or `hashchange` or both. `popstate` also means "Back". We can tell them apart,
-// because takeLetter() keeps the address clean: after Back there is never a # in it.
+// because the step below ours in the history is clean: after Back there is no # in it. Only after two links
+// in a row there is one. Then Back shows the first letter again, and the next Back leaves it.
 
-/** Take the letter out of the address, so it is not read again when the page is loaded again. */
+/**
+ * While a letter is on show, it also stands in the address. So it is still there when the phone loads the
+ * page again, or when a chat app hands the address on to the real browser. On every other screen the
+ * address is clean, so nobody meets an old letter again.
+ */
+function showAddress(letterOnShow) {
+  history.replaceState(null, '', location.pathname + location.search + (letterOnShow ? `#${letterOnShow}` : ''));
+}
+
+/** Read the letter in the address and take it out. */
 function takeLetter() {
   const found = letterIn(location.hash);
-  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+  if (location.hash) showAddress();
   return found;
 }
 

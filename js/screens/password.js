@@ -1,11 +1,11 @@
 // A password without letters: tap your three pictures in the right order.
 
+import { PASSWORD_LENGTH } from '../store/shape.js';
 import { T } from '../strings/student.js';
 import { backButton } from '../ui/back.js';
 import { h } from '../ui/dom.js';
 import { PICTURES, avatar, picture } from '../ui/pictures.js';
 
-const LENGTH = 3;
 const LOOK_MS = 700; // time to see the last picture, or the shake, before something happens
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -26,7 +26,7 @@ export default async function password(ctx, { studentId }) {
 
   /** Show the chosen pictures in the three frames, and which tiles are taken. */
   function draw() {
-    places.replaceChildren(...Array.from({ length: LENGTH }, (_, i) => {
+    places.replaceChildren(...Array.from({ length: PASSWORD_LENGTH }, (_, i) => {
       const { name } = PICTURES.find(({ id }) => id === chosen[i]) ?? {};
       return h('span', { class: 'place', role: 'img', 'aria-label': T.picturePlace(i + 1, name) }, chosen[i] && picture(chosen[i]));
     }));
@@ -38,7 +38,7 @@ export default async function password(ctx, { studentId }) {
     // The three pictures are always different, so a second tap on the same one means "oops, not that one".
     chosen = chosen.includes(id) ? chosen.filter(other => other !== id) : [...chosen, id];
     draw();
-    if (chosen.length === LENGTH) check();
+    if (chosen.length === PASSWORD_LENGTH) check();
   }
 
   async function check() {
