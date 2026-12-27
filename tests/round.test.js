@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createRound, rightFirstTime } from '../js/game/round.js';
-import { LEVELS, levelById } from '../js/game/levels.js';
+import { createRound, rate, rightFirstTime } from '../js/game/round.js';
+import { LEVELS, levelById, levelFor, withoutColours } from '../js/game/levels.js';
 import { isBlack, pitchClass } from '../js/music/notes.js';
+import { createStore } from '../js/store/store.js';
 
 const GAMES = 300; // rounds per level in the tests that look for rare accidents
 
@@ -34,6 +35,20 @@ const manyRounds = (level, history) =>
   Array.from({ length: GAMES }, (_, seed) => playPerfectly(createRound({ level, history, random: seeded(seed) })));
 
 const count = (list, test) => list.filter(test).length;
+
+const FINISH = { studentId: 'a', input: 'screen', startedAt: 1_700_000_000_000 };
+
+/** Play a whole round with one wrong key first wherever `slip(question)` says so. Returns the summary. */
+function playWithSlips(level, slip, seed = 7) {
+  const round = createRound({ level, random: seeded(seed) });
+  round.start(0);
+  while (round.current) {
+    if (slip(round.current)) round.press(wrongKey(round.current), 0);
+    round.press(round.current.midi, 0);
+    round.next(0);
+  }
+  return round.summary(FINISH);
+}
 
 /** A small level for the scoring tests: middle C, D and E, always as sheet music, pace 4 seconds. */
 const SHEET = { ...levelById(6), notes: [60, 62, 64], cues: ['sheet'], questions: 10, pace: 4 };
@@ -249,17 +264,34 @@ test('calling next() too early or twice never skips a question', () => {
 });
 
 test('stars: 90% right first time gives three, 70% two, less gives one', () => {
-  const starsWith = mistakes => {
-    const round = createRound({ level: LETTER, random: seeded(7) });
-    round.start(0);
-    while (round.current) {
-      if (round.current.index < mistakes) round.press(wrongKey(round.current), 0);
-      round.press(round.current.midi, 0);
-      round.next(0);
-    }
-    return round.summary({ studentId: 'a', input: 'screen', startedAt: 5 }).stars;
-  };
+  const starsWith = mistakes => playWithSlips(LETTER, question => question.index < mistakes).stars;
   assert.deepEqual([0, 1, 2, 3, 4, 10].map(starsWith), [3, 3, 2, 2, 1, 1]);
+});
+
+test('stars: on level 4, only 1 of 4 staff cards right gives one star and opens nothing', async () => {
+  let staffCards = 0;
+  const round = playWithSlips(levelById(4), question => question.cue === 'sheet' && ++staffCards > 1);
+  assert.equal(staffCards, 4);
+  assert.equal(count(round.answers, rightFirstTime), 9, 'nine of twelve were right, which used to be enough for two stars');
+  assert.equal(round.stars, 1);
+
+  const store = createStore(null);
+  const { student } = await store.addStudent({ name: 'Anu', avatar: 'cat' });
+  await store.updateStudent(student.id, { openLevel: 4 });
+  const saved = await store.saveRound({ ...round, studentId: student.id });
+  assert.equal(saved.unlocked, null);
+  assert.equal(saved.student.openLevel, 4);
+});
+
+test('stars: the staff cards must be 70% right, exactly 70% is enough', () => {
+  const answers = (cue, right, wrong) => Array.from({ length: right + wrong }, (_, i) =>
+    ({ midi: 60, cue, clef: 'treble', prefer: 'sharp', ms: 1000, misses: i < right ? 0 : 1, hinted: false }));
+  const stars = (...piles) => rate(piles.flat(), { pace: 4 }).stars;
+  assert.equal(stars(answers('letter', 30, 0), answers('sheet', 7, 3)), 3);
+  assert.equal(stars(answers('letter', 30, 0), answers('sheet', 6, 4)), 1);
+  assert.equal(stars(answers('letter', 4, 4), answers('sheet', 10, 0)), 2, 'the other cards may be the weak ones');
+  assert.equal(stars(answers('letter', 2, 8), answers('sheet', 10, 0)), 1, 'all cards together count as before');
+  assert.equal(stars(answers('colour', 7, 3)), 2, 'without staff cards nothing changes');
 });
 
 test('the summary holds the whole round and survives being saved as text', () => {
@@ -303,4 +335,150 @@ test('walking away for an hour counts as one minute', () => {
   const { answers, durationMs } = round.summary({ studentId: 'a', input: 'mic', startedAt: 5 });
   assert.deepEqual(answers.map(answer => answer.ms), [1000, 60_000]);
   assert.equal(durationMs, 62_000);
+});
+
+test('a wrong key on the staff says where the right one is', () => {
+  const round = createRound({ level: SHEET, random: seeded(1) });
+  round.start(0);
+  const { midi } = round.current;
+  assert.deepEqual(round.press(midi + 1, 100), { result: 'wrong', points: 0, streak: 0, direction: 'lower' });
+  assert.deepEqual(round.press(midi - 13, 200), { result: 'wrong', points: 0, streak: 0, direction: 'higher' });
+});
+
+test('a wrong key on a colour or letter card gives no direction: any octave is right there', () => {
+  for (const cue of ['colour', 'letter']) {
+    const round = createRound({ level: { ...SHEET, cues: [cue] }, random: seeded(1) });
+    round.start(0);
+    assert.deepEqual(round.press(wrongKey(round.current), 100), { result: 'wrong', points: 0, streak: 0 });
+  }
+});
+
+test('an answer remembers the first key that was not the right one, also in the wrong octave', () => {
+  const round = createRound({ level: SHEET, random: seeded(2) });
+  // For each question: how far away from the right key are the keys that are played first?
+  const slips = [[1, 2], [], [12, 1], [-12]];
+  const asked = [];
+  round.start(0);
+  for (const jumps of slips) {
+    asked.push(round.current.midi);
+    for (const jump of jumps) round.press(round.current.midi + jump, 0);
+    round.press(round.current.midi, 0);
+    round.press(round.current.midi + 5, 0); // too late: the note is answered
+    round.next(0);
+  }
+  const { answers } = round.summary(FINISH);
+  assert.deepEqual(answers.map(answer => answer.played), [asked[0] + 1, undefined, asked[2] + 12, asked[3] - 12]);
+  assert.deepEqual(answers.map(answer => answer.misses), [2, 0, 1, 0]);
+  assert.ok(!('played' in answers[1]), 'nothing is saved when there was no other key');
+});
+
+test('a staff answer remembers if the note was drawn in its colour, other answers do not', () => {
+  const tints = level => {
+    const { answers } = playWithSlips(level, () => false);
+    assert.ok(answers.every(answer => ('tint' in answer) === (answer.cue === 'sheet')));
+    return answers.filter(answer => answer.cue === 'sheet').map(({ midi, tint }) => ({ midi, tint }));
+  };
+  assert.ok(tints(levelById(4)).every(({ tint }) => tint === true));
+  assert.ok(tints(levelById(6)).every(({ tint }) => tint === false));
+  // A black key has no colour, so it is always drawn in black.
+  const mixed = tints({ ...SHEET, notes: [60, 61, 62, 63], tint: true });
+  assert.ok(mixed.some(({ midi }) => isBlack(midi)));
+  assert.ok(mixed.every(({ midi, tint }) => tint === !isBlack(midi)));
+});
+
+test('a round left halfway is unfinished and worth nothing, and finishing it later keeps its id', () => {
+  const round = createRound({ level: levelById(3), random: seeded(11) });
+  const play = notes => {
+    for (let i = 0; i < notes; i++) {
+      round.press(round.current.midi, 1000);
+      round.next(1000);
+    }
+  };
+  round.start(0);
+  assert.equal(round.answered, 0);
+  assert.deepEqual(round.summary(FINISH).answers, []);
+
+  play(4);
+  assert.equal(round.answered, 4);
+  const early = round.summary(FINISH);
+  assert.equal(early.unfinished, true);
+  assert.deepEqual([early.points, early.stars, early.answers.length], [0, 0, 4]);
+  assert.equal(round.points, 60, 'on the screen the points keep counting');
+
+  round.press(round.current.midi, 1000);
+  assert.equal(round.answered, 5, 'a note counts from the right key on, not only after next()');
+  round.next(1000);
+  play(5);
+  const done = round.summary(FINISH);
+  assert.equal(done.id, early.id);
+  assert.ok(!('unfinished' in done));
+  assert.deepEqual([done.points, done.stars, done.answers.length], [150, 3, 10]);
+  assert.equal(early.answers.length, 4, 'the earlier summary did not grow');
+  assert.deepEqual(round.summary(FINISH), done);
+});
+
+test('two rounds never have the same id', () => {
+  const ids = Array.from({ length: 100 }, () => createRound({ level: LETTER }).summary(FINISH).id);
+  assert.equal(new Set(ids).size, 100);
+});
+
+test('the homework is written down only when the round belongs to one', () => {
+  const round = createRound({ level: { ...LETTER, id: null }, random: seeded(12) });
+  assert.ok(!('homeworkId' in round.summary(FINISH)));
+  const { levelId, homeworkId } = round.summary({ ...FINISH, homeworkId: 'homework-1' });
+  assert.deepEqual([levelId, homeworkId], [null, 'homework-1']);
+});
+
+test('rate() gives the same points and stars as playing did, also after saving as text', () => {
+  for (const level of LEVELS) {
+    for (let seed = 0; seed < 50; seed++) {
+      const random = seeded(seed);
+      const round = createRound({ level, random });
+      let now = 0;
+      let points = 0;
+      let bestStreak = 0;
+      round.start(now);
+      while (round.current) {
+        if (random() < 0.2) round.press(wrongKey(round.current), now);
+        if (random() < 0.1) round.needHint();
+        const { points: earned, streak } = round.press(round.current.midi, (now += random() * 12_000));
+        points += earned;
+        bestStreak = Math.max(bestStreak, streak);
+        round.next(now);
+      }
+      const summary = round.summary(FINISH);
+      const answers = JSON.parse(JSON.stringify(summary.answers));
+      assert.deepEqual(rate(answers, level), { points, stars: summary.stars, bestStreak });
+      assert.deepEqual([summary.points, summary.bestStreak, round.points], [points, bestStreak, points]);
+    }
+  }
+});
+
+test('with only two letters they do not simply take turns, but no card looks like the one before', () => {
+  const pairs = manyRounds({ ...levelById(6), notes: [65, 69] })
+    .flatMap(questions => questions.slice(1).map((question, i) => [questions[i], question]));
+  const repeats = pairs.filter(([before, now]) => before.midi === now.midi);
+  assert.ok(repeats.length > 0.25 * pairs.length, `the letter came again ${repeats.length} of ${pairs.length} times`);
+  assert.ok(repeats.every(([before, now]) => before.cue !== now.cue));
+});
+
+for (const level of LEVELS) {
+  test(`level ${level.id} without colours: letter cards and black notes, everything else stays`, () => {
+    const plain = levelFor({ coloursOff: true }, level.id);
+    assert.deepEqual(plain, withoutColours(level));
+    const { cues, tint, ...rest } = plain;
+    const { cues: usualCues, tint: _, ...usualRest } = level;
+    assert.deepEqual(rest, usualRest);
+    assert.equal(tint, false);
+    assert.deepEqual(cues, usualCues.map(cue => (cue === 'colour' ? 'letter' : cue)));
+    for (const questions of manyRounds(plain)) {
+      assert.equal(questions.length, level.questions);
+      assert.ok(questions.every(question => question.cue !== 'colour' && !question.tint));
+    }
+  });
+}
+
+test('a student whose colours are on, or who was saved by the old version, plays the normal level', () => {
+  assert.equal(levelFor({ coloursOff: false }, 2), levelById(2));
+  assert.equal(levelFor({}, 2), levelById(2));
 });

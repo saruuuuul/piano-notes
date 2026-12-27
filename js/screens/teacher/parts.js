@@ -1,12 +1,11 @@
 // The parts that the pages of the teacher area share: the room, the buttons, the secret pictures.
 
+import { isBlack, label, pitchClass, spell, whiteKeys } from '../../music/notes.js';
 import { T } from '../../strings/teacher.js';
 import { backButton } from '../../ui/back.js';
 import { h } from '../../ui/dom.js';
 import { AVATARS, PICTURES, avatar, icon, picture } from '../../ui/pictures.js';
 
-// The statistics look at the newest rounds only. What was hard in autumn may be easy in spring.
-export const LATEST_ROUNDS = 20;
 const LONGEST_NAME = 24;
 
 /** The room: a wall with the title, and below it a wooden desk with sheets of paper. */
@@ -30,8 +29,21 @@ export function storageWarning(store) {
   return { el, refresh };
 }
 
+/** Says that something has worked, at the top of the page that comes after it. */
+export const newsLine = text => h('p', { class: 'news', role: 'status' }, icon('tick'), text);
+
 export const button = (text, iconName, onclick, style = '') =>
   h('button', { type: 'button', class: `btn ${style}`, onclick }, iconName && icon(iconName), text);
+
+/**
+ * A switch that is on or off, with its words beside it. A checkbox underneath, so the keyboard and
+ * screen readers know it already.
+ * @param {(on: boolean) => void} onChange
+ */
+export const toggle = (text, on, onChange) =>
+  h('label', { class: 'toggle' },
+    h('input', { type: 'checkbox', role: 'switch', checked: on, onchange: event => onChange(event.target.checked) }),
+    text);
 
 /** The three secret pictures, large and numbered, because the order matters. */
 export const picturesInOrder = pictures =>
@@ -57,3 +69,12 @@ export const nameField = value =>
 export const starRow = (stars, all = 3) =>
   h('span', { class: 'star-row', role: 'img', 'aria-label': T.stars(stars) },
     Array.from({ length: all }, (_, i) => icon(i < stars ? 'star' : 'star-empty', { size: 20 })));
+
+/** A note with its octave, such as "C4". The teacher has to know whether it is for the left or the right hand. */
+export const noteName = (midi, prefer) => label(midi, prefer) + spell(midi).octave;
+
+/** A small piano key for the teacher. A black one hangs on the gap after the white keys before it in its octave. */
+export const keyLook = midi => ({
+  class: `note-key ${isBlack(midi) ? 'black' : 'white'}`,
+  style: { '--place': whiteKeys(midi - pitchClass(midi), midi).length },
+});

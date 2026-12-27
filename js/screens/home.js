@@ -1,11 +1,14 @@
 // The student's own path: a ribbon of sheet music with ten stops on it, one for each level.
+// When the teacher gave homework, it stands on a shelf above the path.
 
+import { ROUNDS_FOR_A_DAY, homeworkProgress } from '../game/homework.js';
 import { LEVELS } from '../game/levels.js';
 import { GLYPHS } from '../music/glyphs.js';
 import { T } from '../strings/student.js';
 import { backButton } from '../ui/back.js';
 import { h, s } from '../ui/dom.js';
 import { INPUT_ICON, avatar, icon } from '../ui/pictures.js';
+import { dots, suns, whatInWords, whatToPlay } from '../ui/progress.js';
 
 // Where the stops are, as parts of the width and the height: [0.5, 0.5] is the middle.
 // Move a stop here and the ribbon follows. Most screens get a winding road, a very wide one a wave.
@@ -46,6 +49,31 @@ const RIBBON = [
   [0.04, 'ink'],
 ];
 
+/**
+ * The homework: the student's animal on a shelf, next to a sheet of paper. All of it is one big button.
+ * When today is done, the sun is up and the big "play" is gone. The child may play it again, but
+ * nothing asks for it any more.
+ */
+function homeworkCard(student, progress, play) {
+  const { homework } = student;
+  const { today, todayDone, days, of, allDone } = progress;
+  const done = todayDone || allDone;
+  const title = allDone ? T.homeworkDone : todayDone ? T.dayDone : T.homework;
+  const spoken = [`${T.homework}: ${whatInWords(homework)}`, T.today(today, ROUNDS_FOR_A_DAY), T.suns(days, of), done && title];
+
+  return h('button', {
+    class: done ? 'homework-card done' : 'homework-card', type: 'button', onclick: play,
+    'aria-label': spoken.filter(Boolean).join('. '),
+  },
+    h('span', { class: 'sitter' }, done && icon('sun'), avatar(student.avatar)),
+    h('span', { class: 'homework-paper paper' },
+      h('span', { class: 'homework-title' }, title),
+      whatToPlay(homework),
+      suns(days, of),
+      h('span', { class: 'play-sign' }, icon(done ? 'again' : 'play')),
+      !done && dots(today)));
+}
+
 export default async function home(ctx, { levelId } = {}) {
   const { store } = ctx;
   // Read the student again: the teacher may have opened a level in the meantime. A guest is not in the list.
@@ -54,12 +82,17 @@ export default async function home(ctx, { levelId } = {}) {
   const { student } = ctx;
   const guest = student.id === 'guest';
 
-  const { input: saved } = await store.getSettings();
+  const { input: saved, scoreboardOff } = await store.getSettings();
   const way = saved === ctx.touchInstead ? 'screen' : saved;
 
-  // The animal waits at the newest open level. For a guest everything is open, so it waits
-  // where the guest played last.
+  // The newest open level is marked. For a guest everything is open, so it is where the guest played last.
   const here = guest ? levelId ?? 1 : student.openLevel;
+
+  const { homework } = student; // null for most students, and a guest has none either
+  const progress = homework && homeworkProgress(homework, await store.listRounds(student.id), Date.now());
+
+  // The animal waits there too, unless there is homework. Then it waits at the homework.
+  const animalWaits = id => id === here && !homework;
 
   function makeStop({ id, name }) {
     if (id > student.openLevel) {
@@ -71,9 +104,9 @@ export default async function home(ctx, { levelId } = {}) {
       'aria-label': T.stop(id, name, stars),
       onclick: () => ctx.go('practice', { levelId: id }),
     },
-      id === here && h('span', { class: 'sitter' }, avatar(student.avatar)),
+      animalWaits(id) && h('span', { class: 'sitter' }, avatar(student.avatar)),
       h('span', { class: 'disc' }, id),
-      id === here && stars === 0
+      animalWaits(id) && stars === 0
         ? h('span', { class: 'go' }, icon('play', { size: 22 }))
         : h('span', { class: 'stars' }, [1, 2, 3].map(n => icon(n <= stars ? 'star' : 'star-empty', { size: 18 }))));
   }
@@ -112,7 +145,12 @@ export default async function home(ctx, { levelId } = {}) {
       h('h1', {}, student.name),
       h('button', { class: 'way', type: 'button', 'aria-label': T.howYouPlay(T.ways[way]), onclick: () => ctx.go('listen', { back: 'home' }) },
         icon(INPUT_ICON[way], { size: 28 }), h('span', {}, T.ways[way])),
-      h('button', { class: 'round-btn trophy', type: 'button', 'aria-label': T.scores, onclick: () => ctx.go('scoreboard') }, icon('trophy', { size: 28 }))),
+      // The teacher is somewhere else, so the results have to travel.
+      student.atHome && h('button', { class: 'way to-teacher', type: 'button', 'aria-label': T.forTeacher, onclick: () => ctx.go('send') },
+        icon('letter', { size: 28 }), h('span', {}, T.forTeacher)),
+      // Alone on the scoreboard is no fun, and the teacher can switch it off for everybody.
+      students.length > 1 && !scoreboardOff && h('button', { class: 'round-btn trophy', type: 'button', 'aria-label': T.scores, onclick: () => ctx.go('scoreboard') }, icon('trophy', { size: 28 }))),
+    homework && homeworkCard(student, progress, () => ctx.go('practice', { homework: true })),
     path);
 
   return { el, leave: () => watcher.disconnect() };

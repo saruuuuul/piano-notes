@@ -6,6 +6,14 @@ import { T } from '../strings/student.js';
 import { h } from '../ui/dom.js';
 import { AVATARS, avatar, icon } from '../ui/pictures.js';
 
+/** Go to the student's own path, past the picture password if there is one. */
+export function enter(ctx, student) {
+  if (student.locked) return ctx.go('password', { studentId: student.id });
+  // At home, where the student came with a homework link, there is no picture password.
+  ctx.student = student;
+  ctx.go('home');
+}
+
 export default async function who(ctx) {
   ctx.student = null;
   // Nobody is playing now, so nobody should be listened to. Starting a level turns the microphone on again.
@@ -21,7 +29,7 @@ export default async function who(ctx) {
   }
 
   const onShelf = student => h('li', {},
-    h('button', { class: 'toy', type: 'button', onclick: () => ctx.go('password', { studentId: student.id }) },
+    h('button', { class: 'toy', type: 'button', onclick: () => enter(ctx, student) },
       h('span', { class: 'sitter' }, avatar(student.avatar)),
       // A long name gets smaller letters, see .name-tag in student.css.
       h('span', { class: 'name-tag', style: { '--letters': [...student.name].length } }, student.name)));

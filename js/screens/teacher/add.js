@@ -3,6 +3,7 @@
 import { T } from '../../strings/teacher.js';
 import { h } from '../../ui/dom.js';
 import { AVATARS, avatar, icon } from '../../ui/pictures.js';
+import { askToKeepData } from './copy.js';
 import { animalChooser, backToClass, button, nameField, page, picturesInOrder, storageWarning } from './parts.js';
 
 export function addPage(ctx, students) {
@@ -25,6 +26,7 @@ export function addPage(ctx, students) {
     event.submitter.disabled = true; // a double tap must not add the student twice
     const { student, pictures } = await ctx.store.addStudent({ name: name.value, avatar: animal });
     warning.refresh();
+    askToKeepData();
     const heading = h('h2', { tabindex: -1 }, T.picturesFor(student.name));
     sheet.replaceChildren(
       h('div', { class: 'new-student' },

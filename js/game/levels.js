@@ -12,7 +12,7 @@
 //               'stuck'   nothing at first, the right key glows after a mistake or a long wait
 //               'never'   no help
 //   keys      first and last key drawn on the screen
-//   questions how many notes in one round
+//   questions how many notes in one round, at most 40 (longer rounds do not fit into a link or a backup copy)
 //   pace      seconds per note that still earn the full speed bonus
 //   flats     true = a black key may be written as a flat as well as a sharp
 
@@ -38,3 +38,18 @@ const TABLE = [
 export const LEVELS = TABLE.map(level => ({ ...level, name: N.levels[level.id] }));
 
 export const levelById = id => LEVELS.find(level => level.id === id);
+
+/** The same level with letter cards in place of colour cards. */
+export const withLetterCards = level => ({ ...level, cues: level.cues.map(cue => (cue === 'colour' ? 'letter' : cue)) });
+
+/**
+ * The same level for a child who should read without colours: letter cards and black notes.
+ * The stickers on the keys may stay, because each one also shows its letter.
+ */
+export const withoutColours = level => ({ ...withLetterCards(level), tint: false });
+
+/** The level as this student plays it. The teacher can switch the colours off for one child. */
+export function levelFor(student, levelId) {
+  const level = levelById(levelId);
+  return student.coloursOff ? withoutColours(level) : level;
+}

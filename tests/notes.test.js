@@ -93,6 +93,7 @@ test('every level in the table can be played', () => {
     assert.ok(new Set(level.notes.map(pitchClass)).size >= 2, `${where}: needs two different letters`);
     assert.ok(level.cues.length > 0 && level.cues.every(cue => ['colour', 'letter', 'sheet'].includes(cue)), where);
     assert.ok(['always', 'stuck', 'never'].includes(level.guide), where);
-    assert.ok(level.questions > 0 && level.pace > 0, where);
+    assert.ok(level.pace > 0, where);
+    assert.ok(level.questions > 0 && level.questions <= 40, `${where}: a round has 1 to 40 notes, see js/store/shape.js`);
   }
 });

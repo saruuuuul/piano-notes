@@ -1,76 +1,131 @@
-// The teacher area: one student. On the left what to practise, on the right the account.
+// The teacher area: one student. The page follows the order of a lesson: what happened since the last
+// one, what comes next, and the homework. Below that are the details, and the account.
 //
 // THE BIG IDEA of the statistics: brass yellow always means "practise this". On the student's piano
 // the key to press glows in the same colour. A mark and a number say it too, never colour alone.
 
+import { LATEST_ROUNDS, newestRounds, nextStep, sinceLesson } from '../../game/advice.js';
+import { ROUNDS_FOR_A_DAY } from '../../game/homework.js';
 import { LEVELS, levelById } from '../../game/levels.js';
 import { rightFirstTime } from '../../game/round.js';
-import { ENOUGH_TRIES, isWeak, noteStats, startOfWeek, summarise } from '../../game/stats.js';
+import { ENOUGH_TRIES, isWeak, noteStats, playedInstead, summarise } from '../../game/stats.js';
 import { NOTE_LOOK, isBlack, label, spell } from '../../music/notes.js';
 import { T } from '../../strings/teacher.js';
 import { h, s } from '../../ui/dom.js';
 import { INPUT_ICON, avatar, icon } from '../../ui/pictures.js';
+import { suns } from '../../ui/progress.js';
 import { staff } from '../../ui/staff.js';
-import { LATEST_ROUNDS, animalChooser, backToClass, button, nameField, page, picturesInOrder, starRow, storageWarning } from './parts.js';
+import { homeworkName, homeworkSheet } from './homework.js';
+import { animalChooser, backToClass, button, keyLook, nameField, newsLine, noteName, page, picturesInOrder, starRow, storageWarning, toggle } from './parts.js';
 
 const ROUNDS_SHOWN = 8;
 
-export function studentPage(ctx, student, rounds) {
+export function studentPage(ctx, student, rounds, news) {
+  const getStudent = () => student;
   const warning = storageWarning(ctx.store);
-  const portrait = h('span', { class: 'desk-portrait' }, avatar(student.avatar, { size: 64 }));
-  const title = h('h1', {}, student.name);
+  const portrait = h('span', { class: 'desk-portrait' });
+  const title = h('h1');
+  const lesson = h('section', { class: 'sheet' });
+  const next = h('div', { class: 'column', 'aria-live': 'polite' });
+  const homework = homeworkSheet(getStudent, rounds, {
+    give: given => change(store => store.giveHomework(student.id, given)),
+    remove: () => change(store => store.removeHomework(student.id)),
+  });
+  const play = playSheet(getStudent, update);
 
-  /** Save a change to the student and show it at the top of the page. */
-  async function change(patch) {
-    try {
-      student = await ctx.store.updateStudent(student.id, patch);
-    } catch {
-      return ctx.go('teacher'); // removed in another window meanwhile
-    }
+  /** Everything on the page that can change while the teacher is looking at it. */
+  function refresh() {
     title.textContent = student.name;
     portrait.replaceChildren(avatar(student.avatar, { size: 64 }));
+    lesson.replaceChildren(sinceTheLesson(student, rounds));
+    next.replaceChildren(oneNextStep(student, rounds, { openForm: homework.open, coloursOff: () => update({ coloursOff: true }) }));
+    homework.refresh();
+    play.refresh();
     warning.refresh();
   }
 
+  /** Save something about the student, then show it. */
+  async function change(save) {
+    try {
+      student = await save(ctx.store);
+    } catch {
+      return ctx.go('teacher'); // removed in another window meanwhile
+    }
+    refresh();
+  }
+  function update(patch) {
+    return change(store => store.updateStudent(student.id, patch));
+  }
+
+  refresh();
+  const details = detailSheets(student, rounds);
+  const password = passwordSheet(ctx.store, student, warning);
+  const account = [profileSheet(student, update), removeSheet(ctx, getStudent, rounds)];
+  const columns = details.length ? [details, [password, play.el, account]] : [[password, play.el], account];
+
   return page({ back: backToClass(ctx), title, portrait },
     warning.el,
-    h('div', { class: 'student-page' },
-      h('div', { class: 'column' }, practiceSheets(student, rounds)),
-      h('div', { class: 'column' },
-        passwordSheet(ctx.store, student.id, warning),
-        levelSheet(student, change),
-        profileSheet(student, change),
-        removeSheet(ctx, () => student, rounds))));
+    news && newsLine(news),
+    h('div', { class: 'student-page' }, lesson, next, homework.el, columns.map(column => h('div', { class: 'column' }, column))));
 }
 
-// ------------------------------------------------ what the teacher can act on
+// ------------------------------------------------ what happened, and what comes next
 
-function practiceSheets(student, rounds) {
-  if (rounds.length === 0) {
-    return h('section', { class: 'sheet empty' },
-      avatar(student.avatar, { size: 96 }), h('h2', {}, T.noRounds), h('p', {}, T.noRoundsHelp(student.name)));
-  }
-  const latest = rounds.slice(-LATEST_ROUNDS);
-  return [
-    practiceSheet(rounds, latest),
-    notesSheet(latest),
-    cuesSheet(summarise(latest).cues),
-    recentSheet(rounds),
-  ];
-}
-
-function practiceSheet(rounds, latest) {
-  const all = summarise(rounds);
-  const { notes, accuracy } = summarise(latest);
-  const monday = startOfWeek(new Date());
-  const number = (heading, value) => h('div', { class: 'number' }, h('dt', {}, heading), h('dd', {}, value));
-  return h('section', { class: 'sheet' },
-    h('h2', {}, T.practice),
+function sinceTheLesson(student, rounds) {
+  const { since, days, rounds: finished, minutes, homework } = sinceLesson(student, rounds, Date.now());
+  const number = (heading, ...value) => h('div', { class: 'number' }, h('dt', {}, heading), h('dd', {}, value));
+  return h('div', {},
+    h('h2', {}, T.lessonTitle),
+    h('p', { class: 'soft' }, homework ? T.homeworkGiven(since) : T.fromMonday),
     h('dl', { class: 'numbers' },
-      number(T.firstTry, notes ? T.percent(accuracy) : T.nothing),
-      number(T.thisWeek, T.rounds(rounds.filter(round => round.startedAt >= monday).length)),
-      number(T.minutes, T.duration(all.minutes)),
-      number(T.lastPractised, T.day(all.lastPlayed))));
+      number(T.practiceDays, days),
+      number(T.finishedRounds, finished),
+      number(T.minutes, T.duration(minutes)),
+      homework && number(T.homework,
+        T.daysDone(homework.days, homework.of), h('div', { 'aria-hidden': 'true' }, suns(homework.days, homework.of)))),
+    h('p', { class: 'soft' }, T.practiceDayHelp(ROUNDS_FOR_A_DAY)));
+}
+
+// The words for each kind of step in js/game/advice.js: what to do, and why.
+const STEPS = {
+  'no-practice': ({ lastPlayed }) => [T.next.noPractice, T.next.noPracticeWhy(lastPlayed)],
+  stuck: ({ levelId }) => [T.next.stuck(levelId), T.next.stuckWhy],
+  'mix-up': ({ asked, played, prefer, times, colours }) =>
+    [T.next.mixUp(label(asked, prefer), label(played, prefer)), colours ? T.next.coloursAlike : T.next.mixUpWhy(times)],
+  'needs-colour': () => [T.next.needsColour, T.next.needsColourWhy],
+  'weak-notes': ({ notes }) => [T.next.weakNotes(notes.map(midi => noteName(midi)).join(', ')), T.next.weakNotesWhy],
+  fine: () => [T.next.fine, T.next.fineWhy],
+};
+
+/** One sentence, its reason, and at most one button. */
+function oneNextStep(student, rounds, { openForm, coloursOff }) {
+  const step = nextStep(student, rounds, Date.now());
+  // The rounds still say the same as before the homework was given. So there is nothing to add yet,
+  // except after two quiet days, or when the colours themselves are the reason.
+  const waiting = step.childsTurn && step.kind !== 'no-practice' && !step.colours;
+  const [what, why] = waiting ? [T.next.waiting, T.next.waitingWhy]
+    : step.kind === 'fine' && rounds.length === 0 ? [T.noRounds, T.noRoundsHelp(student.name)]
+    : STEPS[step.kind](step);
+  const suggested = !waiting && step.homework;
+  const nothingToDo = waiting || step.kind === 'fine';
+
+  return h('section', { class: nothingToDo ? 'sheet next-step' : 'sheet next-step now' },
+    h('h2', {}, T.next.title),
+    h('p', { class: 'next-what' }, what),
+    h('p', {}, why),
+    suggested && h('p', { class: 'soft' }, T.next.suggestion(homeworkName(suggested, step.prefer))),
+    suggested && button(T.next.give, 'plus', openForm),
+    step.colours && button(T.next.coloursOff, null, coloursOff));
+}
+
+// ------------------------------------------------ the details
+
+/** Where the numbers come from. Nothing for a student without rounds. */
+function detailSheets(student, rounds) {
+  if (rounds.length === 0) return [];
+  const { notes, cues } = summarise(rounds.slice(-LATEST_ROUNDS));
+  // When the storage was full, old rounds have lost their answers. Without answers there is nothing to say about notes.
+  return [notes > 0 && [notesSheet(newestRounds(student, rounds)), cuesSheet(cues)], recentSheet(rounds)];
 }
 
 function notesSheet(rounds) {
@@ -82,6 +137,7 @@ function notesSheet(rounds) {
   // Draw whole octaves, C to B, but only those in which something was asked.
   const octaves = [...new Set(stats.map(({ midi }) => spell(midi).octave))].sort();
   const swatch = (state, text) => h('li', {}, h('span', { class: 'note-key white', 'data-state': state }), text);
+  const weakCard = midi => weakNote(byNote.get(midi), lastMistake(midi), playedInstead(rounds, midi));
 
   return h('section', { class: 'sheet' },
     h('h2', {}, T.notesTitle),
@@ -90,40 +146,41 @@ function notesSheet(rounds) {
     h('ul', { class: 'legend', 'aria-hidden': 'true' }, swatch('weak', T.legendWeak), swatch('good', T.legendGood), swatch('few', T.legendFew)),
     h('h3', {}, T.weakestTitle),
     weakest.length
-      ? h('ul', { class: 'weakest' }, weakest.map(midi => weakNote(byNote.get(midi), lastMistake(midi))))
+      ? h('ul', { class: 'weakest' }, weakest.map(weakCard))
       : h('p', {}, T.noWeakest));
 }
 
 function octaveOfKeys(octave, byNote) {
   const c = 12 * (octave + 1);
-  let whitesSoFar = 0;
   const keys = Array.from({ length: 12 }, (_, i) => {
     const midi = c + i;
     const stat = byNote.get(midi);
-    const name = `${label(midi)}${octave}`;
+    const name = noteName(midi);
     const state = !stat ? 'none' : stat.asked < ENOUGH_TRIES ? 'few' : isWeak(stat) ? 'weak' : 'good';
     const text = stat ? T.noteDetail({ name, ...stat, seconds: (stat.avgMs / 1000).toFixed(1) }) : T.noteNotAsked(name);
-    const black = isBlack(midi);
-    if (!black) whitesSoFar++;
-    return h('li', { class: `note-key ${black ? 'black' : 'white'}`, 'data-state': state, title: text, style: { '--place': whitesSoFar } },
+    return h('li', { ...keyLook(midi), 'data-state': state, title: text },
       h('span', { class: 'only-spoken' }, text),
       stat && h('b', { 'aria-hidden': 'true' }, Math.round(stat.accuracy * 100)),
-      !black && h('i', { 'aria-hidden': 'true' }, i === 0 ? name : label(midi)));
+      !isBlack(midi) && h('i', { 'aria-hidden': 'true' }, i === 0 ? name : label(midi)));
   });
   return h('ol', { class: 'octave' }, keys);
 }
 
 /** A weak note as the student saw it at the last mistake: on that staff, as a sharp or a flat, with its name beside it. */
-const weakNote = ({ midi, firstTry, asked, avgMs }, { clef, prefer }) =>
+const weakNote = ({ midi, firstTry, asked }, { clef, prefer }, instead) =>
   h('li', {},
     staff({ midi, clef, prefer }),
-    h('div', {}, h('b', {}, `${label(midi, prefer)}${spell(midi).octave}`), h('span', {}, T.weakNote({ firstTry, asked })), h('span', {}, T.secondsEach(avgMs))));
+    h('div', {},
+      h('b', {}, noteName(midi, prefer)),
+      h('span', {}, T.weakNote({ firstTry, asked })),
+      instead && h('strong', {}, T.playedInstead(label(instead.played, prefer), instead.times))));
 
 const CUE_SIGNS = {
   colour: () => s('svg', { viewBox: '0 0 48 48' },
     [['C', 15, 17], ['E', 33, 17], ['G', 24, 32]].map(([letter, cx, cy]) => s('circle', { cx, cy, r: 11, fill: NOTE_LOOK[letter].hex }))),
   letter: () => h('b', {}, 'A'),
-  sheet: () => staff({ midi: 69, clef: 'treble' }),
+  tinted: () => staff({ midi: 69, clef: 'treble', tint: true }),
+  black: () => staff({ midi: 69, clef: 'treble' }),
 };
 
 function cuesSheet(cues) {
@@ -139,15 +196,22 @@ function cuesSheet(cues) {
   return h('section', { class: 'sheet' }, h('h2', {}, T.cuesTitle), h('ul', { class: 'cue-rows' }, Object.entries(cues).map(row)));
 }
 
+/** Homework with chosen notes belongs to no level, and a level that was taken out of the table has no name any more. */
+function roundName({ levelId }) {
+  if (levelId === null) return T.homework;
+  const level = levelById(levelId);
+  return level ? T.levelName(level) : T.nothing;
+}
+
 function recentSheet(rounds) {
   const row = round => {
     const right = round.answers.filter(rightFirstTime).length;
     return h('li', { class: 'recent' },
-      h('span', { class: 'recent-when' }, T.dayAndTime(round.startedAt)),
-      h('span', { class: 'recent-level' }, T.levelName(levelById(round.levelId))),
-      starRow(round.stars),
+      h('span', { class: 'recent-level' }, roundName(round)),
+      round.unfinished ? h('span', { class: 'soft' }, T.unfinished) : starRow(round.stars),
       // Very old rounds may have lost their details to save space.
       h('span', { class: 'recent-score' }, round.answers.length ? T.score(right, round.answers.length) : T.nothing),
+      h('span', { class: 'recent-when' }, T.dayAndTime(round.startedAt)),
       h('span', { class: 'recent-input' }, icon(INPUT_ICON[round.input], { size: 20 }), T.inputs[round.input]));
   };
   return h('section', { class: 'sheet' },
@@ -158,17 +222,23 @@ function recentSheet(rounds) {
 // ------------------------------------------------ the account
 
 /** Hidden until asked for: another child may be looking at the screen. */
-function passwordSheet(store, studentId, warning) {
+function passwordSheet(store, { id, locked }, warning) {
   const box = h('div');
 
   const hide = () => box.replaceChildren(button(T.showPictures, 'key', show, 'quiet'));
 
   async function show() {
-    reveal(await store.getPictures(studentId), T.picturesHelp);
+    reveal(await store.getPictures(id), T.picturesHelp);
   }
   async function renew() {
-    reveal(await store.newPictures(studentId), T.picturesRenewed);
+    reveal(await store.newPictures(id), T.picturesRenewed);
     warning.refresh();
+  }
+  /** A student who came with a homework link has no pictures. Two children on one tablet may want some. */
+  async function giveFirst() {
+    await store.newPictures(id);
+    warning.refresh();
+    show();
   }
   function reveal(pictures, text) {
     box.replaceChildren(
@@ -177,44 +247,48 @@ function passwordSheet(store, studentId, warning) {
       h('div', { class: 'buttons' }, button(T.hidePictures, 'close', hide, 'quiet'), button(T.newPictures, 'key', renew, 'plain')));
   }
 
-  hide();
+  if (locked) hide();
+  else box.append(h('p', { class: 'soft' }, T.noPictures), h('div', { class: 'buttons' }, button(T.givePictures, 'key', giveFirst, 'quiet')));
   return h('section', { class: 'sheet' }, h('h2', {}, T.passwordTitle), box);
 }
 
-function levelSheet(student, change) {
+/** How the student plays: up to which level, and with or without colours. */
+function playSheet(getStudent, update) {
+  const { stars } = getStudent();
   const text = h('p', { role: 'status' });
+  const colours = toggle(T.colours, true, on => update({ coloursOff: !on }));
   const buttons = LEVELS.map(level =>
     h('button', {
       type: 'button', class: 'open-level', 'aria-label': T.levelButton(level), title: level.name,
-      async onclick() {
-        show(level.id);
-        await change({ openLevel: level.id });
-      },
+      onclick: () => update({ openLevel: level.id }),
     },
       h('b', {}, level.id),
-      level.id in student.stars ? h('span', { class: 'open-stars' }, Array.from({ length: student.stars[level.id] }, () => icon('star', { size: 13 }))) : icon('lock', { size: 15 })));
+      level.id in stars ? h('span', { class: 'open-stars' }, Array.from({ length: stars[level.id] }, () => icon('star', { size: 13 }))) : icon('lock', { size: 15 })));
 
-  function show(openLevel) {
+  function refresh() {
+    const { openLevel, coloursOff } = getStudent();
     buttons.forEach((one, i) => {
       one.classList.toggle('open', i < openLevel);
       one.setAttribute('aria-pressed', String(i === openLevel - 1));
     });
     text.textContent = T.levelsOpen(levelById(openLevel));
+    colours.querySelector('input').checked = !coloursOff; // the next step can switch them off too
   }
-  show(student.openLevel);
 
-  return h('section', { class: 'sheet' },
-    h('h2', {}, T.levelsTitle), text, h('div', { class: 'open-levels' }, buttons), h('p', { class: 'soft' }, T.levelsHelp));
+  const el = h('section', { class: 'sheet' },
+    h('h2', {}, T.levelsTitle), text, h('div', { class: 'open-levels' }, buttons), h('p', { class: 'soft' }, T.levelsHelp),
+    h('div', { class: 'colours' }, colours, h('p', { class: 'soft' }, T.coloursHelp)));
+  return { el, refresh };
 }
 
-function profileSheet(student, change) {
+function profileSheet(student, update) {
   const name = nameField(student.name);
   const message = h('span', { class: 'field-help', role: 'status' });
 
   async function rename(event) {
     event.preventDefault();
     const missing = !name.value.trim();
-    if (!missing) await change({ name: name.value });
+    if (!missing) await update({ name: name.value });
     message.textContent = missing ? T.nameMissing : T.saved;
     message.classList.toggle('strong', missing);
   }
@@ -226,7 +300,7 @@ function profileSheet(student, change) {
       name,
       h('button', { type: 'submit', class: 'btn quiet' }, T.save),
       message),
-    animalChooser(student.avatar, id => change({ avatar: id })));
+    animalChooser(student.avatar, id => update({ avatar: id })));
 }
 
 /** Asks first, on the page itself, and says exactly what will be lost. */
