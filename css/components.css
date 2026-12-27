@@ -1,0 +1,187 @@
+/* The parts that several screens share: drawings, the cue card and the piano.
+   The light always comes from the top left, so highlights are left/top and shadows right/bottom. */
+
+.avatar, .picture, .icon { flex: none; }
+
+/* Only for screen readers. */
+.only-spoken { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* A round button for the corners: back, sound, trophy. */
+.round-btn {
+  flex: none;
+  width: var(--tap);
+  height: var(--tap);
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  color: var(--ivory);
+  background: radial-gradient(circle at 32% 22%, rgb(255 255 255 / .28), transparent 55%), var(--wall-light);
+  box-shadow: 0 4px 0 var(--wall-dark), 0 7px 12px rgb(0 20 25 / .35);
+}
+.round-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--wall-dark); }
+
+/* ---------- The cue: a sheet of paper that fills its box ---------- */
+
+.cue {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  padding: clamp(8px, 2.4%, 24px);
+  background: linear-gradient(135deg, #fffefa, var(--ivory) 45%, #f3e8d3);
+  box-shadow: inset 0 1px 0 #fff, 0 10px 18px -6px rgb(40 15 0 / .45), 0 2px 3px rgb(40 15 0 / .25);
+}
+.cue svg { width: 100%; height: 100%; overflow: visible; }
+
+/* ---------- The piano: fills its box, width and height ---------- */
+
+.piano {
+  position: relative;
+  isolation: isolate;            /* the z-index numbers below stay inside the piano */
+  overflow: hidden;              /* and so does the glow of a hint */
+  width: 100%;
+  height: 100%;
+  min-height: 110px;
+  background: #1c120c;           /* the dark wood you see between the keys */
+  touch-action: none;            /* fingers play here, they never scroll or zoom */
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+/* The red felt strip above the keys, and the shadow the lid throws on them. */
+.piano::before {
+  content: '';
+  position: absolute;
+  z-index: 4;
+  inset: 0 0 auto;
+  height: 9px;
+  background: linear-gradient(#9c2b43, var(--felt) 55%, #571222);
+  box-shadow: 0 3px 10px 2px rgb(30 10 0 / .5);
+  pointer-events: none;
+}
+
+/* A key is built from three colours: --top and --face shade its surface, --front is the part
+   below the edge that you see from the front. Right, wrong and hint only change these colours. */
+.key {
+  position: absolute;
+  top: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  touch-action: none;
+  --lip: clamp(8px, 5cqh, 15px);
+  container-type: size;          /* cqw and cqh below mean "percent of this key" */
+  transition: translate .06s ease-out;
+}
+.key::before, .key::after { content: ''; position: absolute; pointer-events: none; }
+.key.held, .key.down { translate: 0 5px; }
+
+.key.white {
+  --top: #fffef9;
+  --face: #f5ecda;
+  --front: #c9b998;
+  left: calc(var(--place) * 100% / var(--whites));
+  width: calc(100% / var(--whites));
+  height: calc(100% - 7px);      /* room below to dip into */
+}
+.key.white::before {             /* the ivory surface */
+  inset: 0 1px var(--lip);
+  background:
+    linear-gradient(90deg, rgb(255 255 255 / .85), transparent 9%, transparent 82%, rgb(110 75 35 / .18)),
+    linear-gradient(var(--top) 45%, var(--face));
+}
+.key.white::after {              /* the front lip */
+  inset: auto 1px 0;
+  height: var(--lip);
+  border-top: 1px solid rgb(255 255 255 / .8);
+  border-radius: 0 0 7px 7px;
+  background: linear-gradient(rgb(255 255 255 / .3), rgb(60 30 0 / .22)), var(--front);
+}
+/* Pressed: less of the lip shows, and the keys beside it throw a shadow on it. */
+.key.white:is(.held, .down)::before { box-shadow: inset 7px 0 8px -5px rgb(60 30 0 / .5), inset -4px 0 6px -4px rgb(60 30 0 / .35); }
+.key.white:is(.held, .down) { --lip: 4px; }
+
+/* Black keys are 58% as wide and 63% as long as white ones, like on a real piano. */
+.key.black {
+  --top: #3b322e;
+  --face: #100c0b;
+  --front: #050303;
+  --wide: calc(58% / var(--whites));
+  z-index: 2;
+  left: calc(var(--place) * 100% / var(--whites) - var(--wide) / 2);
+  width: var(--wide);
+  height: 63%;
+  border-radius: 0 0 5px 5px;
+  background: linear-gradient(90deg, rgb(255 255 255 / .16), transparent 14%), var(--front);
+  box-shadow: 3px 5px 7px rgb(30 12 0 / .5), 1px 1px 2px rgb(0 0 0 / .5);
+}
+.key.black::before {             /* the lacquered top, narrower than the key's foot */
+  inset: 0 13% 9cqh;
+  border-radius: 0 0 5px 5px;
+  background:
+    linear-gradient(100deg, transparent 12%, rgb(255 255 255 / .42) 17% 27%, rgb(255 255 255 / .1) 34%, transparent 40%),
+    linear-gradient(var(--face) 40%, var(--top) 94%, var(--face));
+  box-shadow: 0 1px 0 rgb(255 255 255 / .4), inset 1px 0 0 rgb(255 255 255 / .2);
+}
+.key.black:is(.held, .down) { translate: 0 3px; box-shadow: 1px 2px 3px rgb(30 12 0 / .6); }
+.key.black:is(.held, .down)::before { bottom: 5cqh; }
+
+/* Stickers: colour and letter together, near the front where the finger lands. */
+.sticker {
+  position: absolute;
+  left: 50%;
+  bottom: 9cqh;
+  translate: -50% 0;
+  width: min(70cqw, 25cqh, 58px);
+  aspect-ratio: 1;
+  display: none;
+  place-items: center;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 24%, rgb(255 255 255 / .45), transparent 48%), var(--paint);
+  box-shadow: 0 2px 3px rgb(60 30 0 / .4), inset -2px -3px 5px rgb(0 0 0 / .18);
+  color: var(--on-paint);
+  font-weight: 900;
+  font-size: min(44cqw, 16cqh, 36px);
+  line-height: 1;
+}
+.with-stickers .sticker { display: grid; }
+
+/* Right: the whole key is green, and a tick takes the place of the sticker. */
+.key[data-state='right'] { --top: #48ee9d; --face: var(--right); --front: #0b8f4d; z-index: 1; }
+.key.black[data-state='right'] { --top: #3df09a; z-index: 2; }
+.key[data-state='right'] .sticker { display: none; }
+.key .icon-tick {
+  position: absolute;
+  left: 50%;
+  bottom: 9cqh;
+  translate: -50% 0;
+  width: min(84cqw, 27cqh, 72px);
+  height: auto;
+  display: none;
+  color: var(--right-ink);
+  stroke-width: 3.6;
+}
+.key[data-state='right'] .icon-tick { display: block; animation: tick-in .28s ease-out; }
+@keyframes tick-in { from { transform: scale(.3); } 70% { transform: scale(1.2); } }
+
+/* Wrong: a short shake and a dashed edge. Never red, because red is the note C. */
+.key[data-state='wrong'] { animation: shake .36s ease-in-out; }
+.key.white[data-state='wrong'] { --top: #ece3d1; --face: #dcd0b9; }
+.key[data-state='wrong']::before { outline: 4px dashed var(--ink); outline-offset: -7px; }
+.key.black[data-state='wrong']::before { outline: 3px dashed var(--ivory-shade); outline-offset: -3px; }
+@keyframes shake { 20%, 60% { transform: translateX(-5px); } 40%, 80% { transform: translateX(5px); } }
+
+/* Hint: the key glows like brass and dips by itself, as if to say "press me". */
+.key[data-state='hint'] { --top: #ffe28a; --face: var(--brass); --front: #a87407; z-index: 1; animation: press-me 1.1s ease-in-out infinite; }
+.key.black[data-state='hint'] { z-index: 2; }
+.key[data-state='hint'] .sticker { display: grid; }  /* brass looks like the yellow of E, so the key shows its own colour too */
+.key[data-state='hint']::before { box-shadow: 0 0 22px 7px rgb(255 201 61 / .75); }
+@keyframes press-me { 0%, 100% { transform: none; } 50% { transform: translateY(6px); } }
+
+/* Keyboard focus: a ring inside the key, because the keys touch each other. Brass would not
+   show on ivory, so white keys get a teal ring. */
+.key:focus-visible { outline: none; }
+.key:focus-visible::before { box-shadow: inset 0 0 0 4px var(--wall-light); }
+.key.black:focus-visible::before { box-shadow: 0 0 0 4px var(--brass); }

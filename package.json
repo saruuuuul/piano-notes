@@ -1,0 +1,11 @@
+{
+  "name": "piano-notes",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A note trainer for piano students: see a note, play it, build a quick response.",
+  "type": "module",
+  "scripts": {
+    "start": "node tests/serve.js",
+    "test": "node --test tests/*.test.js"
+  }
+}

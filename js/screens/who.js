@@ -1,0 +1,43 @@
+// The first screen: find your own animal on the shelf and tap it.
+
+import { LEVELS } from '../game/levels.js';
+import { T } from '../strings/student.js';
+import { h } from '../ui/dom.js';
+import { AVATARS, avatar, icon } from '../ui/pictures.js';
+
+export default async function who(ctx) {
+  ctx.student = null;
+  // Nobody is playing now, so nobody should be listened to. Starting a level turns the microphone on again.
+  if (ctx.input.kind === 'mic') ctx.input.use('screen');
+  const students = await ctx.store.listStudents();
+
+  // The guest borrows an animal that no student has, so nobody looks like somebody else.
+  const free = AVATARS.find(({ id }) => !students.some(student => student.avatar === id)) ?? AVATARS[0];
+
+  function playAsGuest() {
+    ctx.student = { id: 'guest', name: T.guest, avatar: free.id, openLevel: LEVELS.length, stars: {} };
+    ctx.go('home');
+  }
+
+  const onShelf = student => h('li', {},
+    h('button', { class: 'toy', type: 'button', onclick: () => ctx.go('password', { studentId: student.id }) },
+      h('span', { class: 'sitter' }, avatar(student.avatar)),
+      // A long name gets smaller letters, see .name-tag in student.css.
+      h('span', { class: 'name-tag', style: { '--letters': [...student.name].length } }, student.name)));
+
+  // Nobody here yet: a few animals wait on the shelf, only to say hello.
+  const decoration = ['fox', 'camel', 'rabbit'].map(id => h('li', { 'aria-hidden': 'true' },
+    h('span', { class: 'toy' }, h('span', { class: 'sitter' }, avatar(id)))));
+
+  const empty = students.length === 0;
+  return {
+    el: h('section', { class: `who ${empty ? 'first-time' : ''}` },
+      h('h1', {}, empty ? T.appName : T.who),
+      h('ul', { class: 'shelf' }, empty ? decoration : students.map(onShelf)),
+      h('div', { class: 'doors' },
+        h('button', { class: 'btn guest-door', type: 'button', onclick: playAsGuest },
+          h('span', { class: 'sitter' }, avatar(free.id)), T.justPlay),
+        h('button', { class: 'btn quiet teacher-door', type: 'button', onclick: () => ctx.go('gate') },
+          icon('teacher', { size: 28 }), empty ? T.addStudents : T.teacher))),
+  };
+}

@@ -1,0 +1,73 @@
+/* The look of the whole app: a honey-wood piano against a deep teal wall.
+   Teal and wood were picked because no note uses them, so the note colours always stand out. */
+
+@font-face { font-family: Nunito; src: url(../fonts/nunito-latin-wght-normal.woff2) format('woff2'); font-weight: 200 1000; font-display: swap; }
+@font-face { font-family: Nunito; src: url(../fonts/nunito-cyrillic-wght-normal.woff2) format('woff2'); font-weight: 200 1000; font-display: swap; unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: Nunito; src: url(../fonts/nunito-cyrillic-ext-wght-normal.woff2) format('woff2'); font-weight: 200 1000; font-display: swap; unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F; }
+
+:root {
+  color-scheme: light;
+  --wall: #123f45;
+  --wall-light: #1c5a61;
+  --wall-dark: #0b2b30;
+  --wood: #d98f45;
+  --wood-light: #f0b369;
+  --wood-dark: #a5622a;
+  --felt: #7c1f33;
+  --ivory: #fffaf0;
+  --ivory-shade: #e6dcc8;
+  --ink: #20180f;
+  --ink-soft: #6a5c4b;
+  --brass: #ffc93d;
+  --right: #17e07b;       /* "Correct!" Brighter than the green of the note F, and always shown with a tick. */
+  --right-ink: #04331b;
+  --round: 22px;
+  --tap: 56px;            /* Small hands need big targets. */
+}
+
+* { box-sizing: border-box; min-width: 0; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  background: var(--wall);
+  color: var(--ivory);
+  font: 600 18px/1.45 Nunito, ui-rounded, 'Arial Rounded MT Bold', system-ui, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  overflow-x: clip;
+}
+#app { min-height: 100%; display: grid; outline: none; }
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: clamp(30px, 6vw, 48px); line-height: 1.05; font-weight: 900; text-wrap: balance; }
+h2 { font-size: 24px; line-height: 1.15; font-weight: 800; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; touch-action: manipulation; }
+svg { display: block; }
+:focus-visible { outline: 4px solid var(--brass); outline-offset: 3px; }
+
+/* The one button style. Add .quiet for the less important choice. */
+.btn {
+  min-height: var(--tap);
+  padding: 10px 26px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--brass);
+  color: var(--ink);
+  font-weight: 900;
+  font-size: 20px;
+  box-shadow: 0 5px 0 #b98408;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.btn:active { transform: translateY(4px); box-shadow: 0 1px 0 #b98408; }
+.btn.quiet { background: var(--wall-light); color: var(--ivory); box-shadow: 0 5px 0 var(--wall-dark); }
+.btn.quiet:active { box-shadow: 0 1px 0 var(--wall-dark); }
+.btn:disabled { opacity: .5; cursor: default; }
+
+/* A sheet of paper: anything a person reads or fills in sits on one. */
+.paper { background: var(--ivory); color: var(--ink); border-radius: var(--round); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
