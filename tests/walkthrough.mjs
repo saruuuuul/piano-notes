@@ -1,4 +1,5 @@
-// The whole journey in a real browser: a guest, a teacher, two students, a piano. About a minute per language.
+// The whole journey in a real browser: a guest, a teacher, students, homework, links, a backup copy, a piano.
+// About a minute per language.
 //
 // This is NOT part of `npm test`, because it needs Playwright (a program that drives a browser), and
 // this project has no dependencies on purpose. To run it, install Playwright somewhere once:
@@ -13,11 +14,11 @@
 // The words it looks for come from js/strings/, so changing a sentence there does not break it.
 
 import assert from 'node:assert/strict';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { GLYPHS } from '../js/music/glyphs.js';
-import { NOTE_LOOK } from '../js/music/notes.js';
+import { NOTE_LOOK, label } from '../js/music/notes.js';
 import { LANGUAGES } from '../js/strings/language.js';
 import { serve } from './serve.js';
 
@@ -35,6 +36,7 @@ const SIZES = [
   { width: 360, height: 640 },
   { width: 390, height: 844, picture: true },
   { width: 740, height: 360, picture: true },
+  { width: 915, height: 412 },
   { width: 768, height: 1024 },
   { width: 1280, height: 800, picture: true },
 ];
@@ -64,12 +66,26 @@ async function newVisitor(prepare) {
   return page;
 }
 
+/** A visitor whose browser has students and rounds in it already, so nobody has to play them first. */
+async function visitorWith(data) {
+  const page = await newVisitor();
+  await page.evaluate(text => localStorage.setItem('piano-notes', text), JSON.stringify(data));
+  await page.reload();
+  return page;
+}
+
 /** Press a key of the pretend piano, see stories 2 and 3. */
 const strike = (visitor, midi) => visitor.evaluate(note => window.strike(note), midi);
 const step = text => console.log(`  ok  ${text}`);
 const screen = (page, name) => page.waitForSelector(`#app[data-screen="${name}"]`);
 const click = (page, text) => page.getByRole('button', { name: text }).first().click();
 const saved = page => page.evaluate(() => JSON.parse(localStorage.getItem('piano-notes') || 'null'));
+const typePin = async (page, pin) => { for (const digit of pin) await page.locator('.gate-key', { hasText: digit }).click(); };
+
+/** The link on the pages "send home" and "for my teacher". */
+const linkOn = page => page.locator('.send-link .field').inputValue();
+/** Tap a link in another app while this one is open: the browser only changes the part after the #. */
+const tapLink = (page, link) => page.evaluate(url => { location.href = url; }, link);
 
 /** Texts that do not fit into their own box. The name tags on the shelf may shorten a long name with "…". */
 const cutOff = page => page.evaluate(() => [...document.querySelectorAll('#app *:not(.name-tag, .only-spoken, svg, svg *)')]
@@ -133,21 +149,30 @@ async function pressOnScreen(page, midi) {
 }
 
 /**
- * Play a whole round without mistakes, except where `before` does something first.
+ * Play the first notes of a round without mistakes, except where `before` does something first.
+ * @param {number} count how many notes
  * @param {(page, midi: number) => Promise} press how to play a key
  * @param {(question: {cue: string, midi: number}, index: number) => Promise} [before]
  */
-async function playRound(page, press, before) {
-  await screen(page, 'practice');
-  const total = await page.locator('.light').count();
-  for (let i = 0; i < total; i++) {
+async function playNotes(page, count, press, before) {
+  for (let i = 0; i < count; i++) {
     await page.waitForFunction(n => document.querySelector(`.light:nth-child(${n})`)?.matches('.now'), i + 1);
     const question = await readCard(page);
     await before?.(question, i);
     await press(page, question.midi);
-    await page.waitForFunction(n => document.querySelector(`.light:nth-child(${n})`)?.matches('.lit'), i + 1);
-    assert.equal(await page.locator('.key[data-state="right"]').count(), 1, 'exactly one key turns green');
+    // Count in the page itself, at the moment the light goes on. The key is green for half a second only,
+    // and on a busy computer a second question would come too late.
+    const green = await page.waitForFunction(n => document.querySelector(`.light:nth-child(${n})`)?.matches('.lit')
+      && [document.querySelectorAll('.key[data-state="right"]').length], i + 1);
+    assert.deepEqual(await green.jsonValue(), [1], 'exactly one key turns green');
   }
+}
+
+/** Play a whole round and wait for the results. */
+async function playRound(page, press, before) {
+  await screen(page, 'practice');
+  const total = await page.locator('.light').count();
+  await playNotes(page, total, press, before);
   await screen(page, 'results');
   return total;
 }
@@ -189,13 +214,12 @@ async function guestTeacherAndStudents() {
   await click(page, T.back);
   await screen(page, 'who');
 
-  const typePin = async pin => { for (const digit of pin) await page.locator('.gate-key', { hasText: digit }).click(); };
   await click(page, T.teacher);
   await screen(page, 'gate');
   await look(page, 'gate-new-pin');
-  await typePin('4826');
+  await typePin(page, '4826');
   await page.getByText(TEACHER.gate.again).waitFor();
-  await typePin('4826');
+  await typePin(page, '4826');
   await screen(page, 'teacher');
   await look(page, 'teacher-no-students');
   step('the first visit makes the teacher PIN');
@@ -253,6 +277,11 @@ async function guestTeacherAndStudents() {
 
   await click(page, T.scores);
   await screen(page, 'scoreboard');
+  await page.getByRole('img', { name: T.sunRule(3) }).waitFor();
+  const suns = await page.locator('.rank-points').allInnerTexts();
+  assert.deepEqual(suns.map(text => text.trim()), ['0', '0'], 'one round is not a practice day yet');
+  await look(page, 'scoreboard-week');
+  await click(page, T.allTime);
   const [round] = (await saved(page)).rounds;
   const rows = await page.locator('.rank-row').allInnerTexts();
   assert.ok(rows[0].includes('Бат') && rows[0].includes(String(round.points)), 'Bat is first, with the points of the round');
@@ -274,10 +303,10 @@ async function guestTeacherAndStudents() {
   await screen(page, 'who');
   await click(page, T.teacher);
   await screen(page, 'gate');
-  await typePin('1111');
+  await typePin(page, '1111');
   await page.getByText(TEACHER.gate.wrong).waitFor();
   await look(page, 'gate');
-  await typePin('4826');
+  await typePin(page, '4826');
   await screen(page, 'teacher');
   await look(page, 'teacher-class');
   assert.match(await page.locator('button.pupil', { hasText: 'Бат' }).innerText(), /100%/);
@@ -287,6 +316,19 @@ async function guestTeacherAndStudents() {
   await look(page, 'teacher-student');
   step('a wrong PIN is refused; the teacher sees the round of Бат');
 
+  // Everything was right, so there are no weak notes to suggest. The teacher chooses two.
+  await click(page, TEACHER.giveHomework);
+  await page.getByRole('button', { name: TEACHER.homeworkNotes, exact: true }).click();
+  await page.getByText(TEACHER.tooFewNotes).waitFor();
+  for (const note of ['F4', 'A4']) await page.getByRole('button', { name: note, exact: true }).click();
+  await look(page, 'teacher-homework-form');
+  await page.getByRole('button', { name: TEACHER.giveHomework, exact: true }).click();
+  await page.getByText(TEACHER.next.waiting).waitFor();
+  const { homework } = (await saved(page)).students.find(({ name }) => name === 'Бат');
+  assert.deepEqual([homework.notes, homework.days], [[65, 69], 4]);
+  await look(page, 'teacher-homework');
+  step('the teacher gives homework; one note alone is refused, and the page says why');
+
   const before = await saved(page);
   await page.reload();
   await screen(page, 'who');
@@ -295,7 +337,7 @@ async function guestTeacherAndStudents() {
   step('after a reload everything is still there');
 
   await click(page, T.teacher);
-  await typePin('4826');
+  await typePin(page, '4826');
   await page.locator('button.pupil', { hasText: 'Бат' }).click();
   await click(page, TEACHER.remove);
   await page.getByText(TEACHER.removeTitle('Бат')).waitFor();
@@ -398,10 +440,382 @@ async function pianoByBluetooth() {
   step('without the piano, touch and "Done" are enough to play today, and no list opens');
 }
 
+// ---------------------------------------------------------------- story 4: homework
+
+async function homeworkAtHome() {
+  const page = await newVisitor();
+  /** Do something with the store, as the teacher's page or a homework link does. */
+  const inStore = (method, ...values) => page.evaluate(async ([name, args]) => {
+    const { createStore } = await import('./js/store/store.js');
+    return createStore()[name](...args);
+  }, [method, values]);
+
+  const id = 'student-at-home';
+  await inStore('addFromLetter', { id, avatar: 'fox', openLevel: 5, coloursOff: false, homework: null }, 'Сувд');
+  await inStore('giveHomework', id, { notes: [60, 64, 67], days: 3 });
+  await page.reload();
+  await page.locator('.toy', { hasText: 'Сувд' }).click();
+  await screen(page, 'home');
+  const card = page.locator('.homework-card');
+  assert.equal(await page.getByRole('button', { name: T.scores }).count(), 0, 'no scoreboard for one child');
+  await look(page, 'home-homework');
+  step('a child without a picture password goes straight home, and the homework is there');
+
+  // Play three notes, each with a mistake first. The three kinds of cards come once each.
+  await card.click();
+  await screen(page, 'practice');
+  await playNotes(page, 3, pressOnScreen, async ({ cue, midi }) => {
+    const other = midi === 62 ? 65 : 62;
+    await pressOnScreen(page, other);
+    const letter = page.locator(`.key[data-midi="${other}"][data-state="wrong"] .sticker`);
+    assert.ok(await letter.isVisible(), 'a wrong key shows its letter');
+    assert.equal(await letter.innerText(), label(other));
+    const arrow = page.locator(other < midi ? '.nudge.higher' : '.nudge.lower');
+    assert.equal(await arrow.count(), cue === 'sheet' ? 1 : 0, 'only sheet music has a direction');
+    if (cue === 'sheet') await look(page, 'practice-wrong-on-the-staff');
+  });
+  await click(page, T.leave);
+  await screen(page, 'home');
+  const [first] = (await saved(page)).rounds;
+  assert.deepEqual([first.unfinished, first.stars, first.points, first.answers.length], [true, 0, 0, 3]);
+  assert.equal(await card.locator('.dots .lit').count(), 0, 'an unfinished round fills no dot');
+  step('a wrong key shows its letter, on the staff also an arrow; a round left after three notes is kept as unfinished');
+
+  await card.click();
+  await playRound(page, pressOnScreen);
+  await page.waitForTimeout(1500);
+  assert.equal(await page.locator('.next-steps .dots .lit').count(), 1);
+  await look(page, 'results-homework');
+  const second = (await saved(page)).rounds[1];
+  assert.equal(second.levelId, null);
+  await inStore('saveRound', { ...second, id: 'round-played-in-between' });
+
+  await click(page, T.again);
+  await playRound(page, pressOnScreen);
+  await page.getByText(T.dayDone).waitFor();
+  await page.waitForTimeout(2500); // the sun comes up slowly
+  await look(page, 'results-day-done');
+  await click(page, T.path);
+  await screen(page, 'home');
+  assert.equal(await card.locator('.suns .icon-sun').count(), 1);
+  await look(page, 'home-day-done');
+  step('the third round of homework on one day fills the first sun');
+
+  // Move the clock of the page by some days, and look at the page again as after a night with the screen off.
+  const wakeUpAfter = days => page.evaluate(days => {
+    window.RealDate ??= Date;
+    const now = () => RealDate.now() + days * 86_400_000;
+    window.Date = class extends RealDate {
+      constructor(...values) { super(...(values.length ? values : [now()])); }
+      static now() { return now(); }
+    };
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, days);
+  const dayIsDone = done => page.waitForFunction(
+    ([done, text]) => document.querySelector('.homework-card')?.textContent.includes(text) === done, [done, T.dayDone]);
+  await wakeUpAfter(1);
+  await dayIsDone(false);
+  assert.equal(await card.locator('.suns .icon-sun').count(), 1, 'the sun of yesterday stays');
+  await wakeUpAfter(0);
+  await dayIsDone(true);
+  step('an app that stayed open overnight asks for the homework of the new day');
+
+  await page.locator('[data-level="1"]').click();
+  await screen(page, 'practice');
+  await page.waitForTimeout(500);
+  const { x, y, width, height } = await page.locator('[data-back]').boundingBox();
+  for (const pause of [150, 500]) {
+    await page.mouse.click(x + width / 2, y + height / 2);
+    await page.waitForTimeout(pause);
+  }
+  await screen(page, 'home');
+  step('a double tap on "back" goes back one screen, not two');
+
+  await page.locator('[data-level="1"]').click();
+  await screen(page, 'practice');
+  await playNotes(page, 3, pressOnScreen);
+  await page.reload(); // to the page this is the same as closing the tab
+  const last = (await saved(page)).rounds.at(-1);
+  assert.deepEqual([last.levelId, last.unfinished, last.answers.length], [1, true, 3]);
+  step('closing the tab in the middle of a round keeps the notes so far');
+}
+
+// ---------------------------------------------------------------- story 5: links at odd moments
+
+// Two separate browsers: the teacher's tablet, and a phone at home. Only links go from one to the other.
+async function linksAtOddMoments() {
+  const teacher = await newVisitor();
+  const { student } = await teacher.evaluate(async () => {
+    const store = (await import('./js/store/store.js')).createStore();
+    await store.setTeacherPin('1234');
+    const added = await store.addStudent({ name: 'Сараа', avatar: 'rabbit' });
+    await store.giveHomework(added.student.id, { levelId: 1, days: 3 });
+    return added;
+  });
+  await teacher.locator('.teacher-door').click();
+  await typePin(teacher, '1234');
+  await teacher.locator('button.pupil').click();
+  await click(teacher, TEACHER.send.button);
+  await look(teacher, 'teacher-send-home');
+  const homeworkLink = await linkOn(teacher);
+  await click(teacher, TEACHER.link.copy);
+  await teacher.getByText(TEACHER.next.waitingForResults).waitFor();
+  await teacher.getByText(TEACHER.link.copied).waitFor();
+  assert.equal((await saved(teacher)).students[0].homework.sentHome, true);
+  await click(teacher, TEACHER.done);
+
+  const phone = await newVisitor();
+  await tapLink(phone, homeworkLink);
+  await screen(phone, 'letter');
+  assert.equal(phone.url(), homeworkLink, 'the letter stands in the address, so it can be handed on to another browser');
+  await phone.reload();
+  await screen(phone, 'letter');
+  await look(phone, 'letter-homework');
+  assert.equal((await saved(phone))?.students?.length ?? 0, 0, 'only looking at a link saves nothing');
+  await phone.goBack();
+  await screen(phone, 'who');
+  assert.equal(phone.url(), address, 'after going back it is gone');
+  await tapLink(phone, homeworkLink);
+  await click(phone, T.start);
+  await screen(phone, 'home');
+  assert.equal(phone.url(), address, 'after "Start" too');
+  const [atHome] = (await saved(phone)).students;
+  assert.deepEqual([atHome.id, atHome.name, atHome.atHome], [student.id, N.animals.rabbit, true]);
+  await look(phone, 'home-by-link');
+  step('a homework link makes a student after "Start", named after the animal');
+
+  // The link is tapped once more, in the middle of a round.
+  await phone.locator('.homework-card').click();
+  await playRound(phone, pressOnScreen, async (_, i) => {
+    if (i === 2) await tapLink(phone, homeworkLink);
+  });
+  assert.equal(phone.url(), address);
+  await click(phone, T.path);
+  await screen(phone, 'letter');
+  await phone.getByText(T.homeworkIsHere).waitFor();
+  await phone.goBack();
+  await screen(phone, 'home');
+  assert.equal((await saved(phone)).students.length, 1);
+  step('a link does not end a round and is not the Back button. The letter comes after the stars');
+
+  await click(phone, T.forTeacher);
+  await phone.getByText(T.rounds(1), { exact: true }).waitFor();
+  await look(phone, 'for-my-teacher');
+  const resultsLink = await linkOn(phone);
+  await tapLink(phone, resultsLink);
+  await phone.getByText(TEACHER.letter.ownResults).waitFor();
+  step('"for my teacher" shows the rounds and a link, and the phone itself has no use for that link');
+
+  // Back in the class, the teacher does not tap the link but pastes the whole message.
+  await teacher.goBack();
+  await teacher.locator('#results-link').fill(`${T.resultsMessage} ${resultsLink}`);
+  await click(teacher, TEACHER.results.open);
+  await teacher.locator('.new-results', { hasText: 'Сараа' }).waitFor();
+  assert.equal((await saved(teacher)).rounds.length, 0, 'nothing is added before the teacher says so');
+  await look(teacher, 'teacher-results-from-home');
+  await click(teacher, TEACHER.add);
+  await teacher.getByText(TEACHER.results.added(1)).waitFor();
+  step('a whole chat message can be pasted, and the teacher sees whose results they are before adding them');
+
+  await tapLink(teacher, resultsLink.slice(0, -5));
+  await teacher.getByText(TEACHER.letter.broken).waitFor();
+  await look(teacher, 'letter-broken');
+  await click(teacher, TEACHER.letter.goOn);
+  await screen(teacher, 'teacher');
+  step('a link that was cut off gets one sentence and a way on');
+}
+
+// ---------------------------------------------------------------- a class for stories 6 and 7
+
+const PIN = '1234';
+
+/**
+ * What the app has saved after a lesson: two students, and one round of Тэмүүлэн with trouble at F.
+ * The ids look like those the app makes, because a link takes no others.
+ */
+function smallClass() {
+  const anHourAgo = Date.now() - 3_600_000;
+  const student = (id, name, avatar, openLevel) =>
+    ({ id, name, avatar, openLevel, stars: { 1: 3, 2: 2 }, createdAt: anHourAgo, pictures: ['sun', 'fish', 'tree'] });
+  const answer = (midi, played) =>
+    ({ midi, played, cue: 'sheet', clef: 'treble', prefer: 'sharp', tint: true, ms: 2500, misses: played ? 1 : 0, hinted: false });
+  return {
+    teacherPin: PIN,
+    students: [student('student-mjm3k1c0-anu', 'Ану', 'owl', 3), student('student-mjm3k1c0-temuulen', 'Тэмүүлэн', 'panda', 5)],
+    rounds: [{
+      id: 'round-in-the-lesson', studentId: 'student-mjm3k1c0-temuulen', levelId: 5,
+      startedAt: anHourAgo, durationMs: 60_000, input: 'midi', points: 70, stars: 2,
+      answers: [answer(65, 64), answer(60), answer(65, 67), answer(72), answer(62), answer(65)],
+    }],
+  };
+}
+
+// ---------------------------------------------------------------- story 6: the lesson circle
+
+// The reason for homework and links: from one lesson to the next, on the teacher's tablet and a phone at home.
+async function lessonCircle() {
+  const [F, A] = [65, 69];
+
+  // In the lesson: the next step is homework, and two taps give it.
+  const teacher = await visitorWith(smallClass());
+  await click(teacher, T.teacher);
+  await typePin(teacher, PIN);
+  await teacher.locator('button.pupil', { hasText: 'Тэмүүлэн' }).click();
+  await teacher.getByText(TEACHER.next.weakNotes('F4')).waitFor();
+  await look(teacher, 'teacher-next-step');
+  await click(teacher, TEACHER.next.give);
+  await teacher.getByRole('button', { name: TEACHER.giveHomework, exact: true }).click();
+  await teacher.getByText(TEACHER.next.waiting).waitFor();
+  const { homework } = (await saved(teacher)).students.find(({ name }) => name === 'Тэмүүлэн');
+  assert.deepEqual([homework.notes, homework.days], [[64, F], 4], 'the weak note, with its neighbour from the open levels');
+  await click(teacher, TEACHER.send.button);
+  const homeworkLink = await linkOn(teacher);
+  step('the next step names the weak note, and two taps make homework of it');
+
+  // At home: this child takes F for A, every time.
+  const phone = await newVisitor();
+  await tapLink(phone, homeworkLink);
+  await screen(phone, 'letter');
+  await look(phone, 'letter-homework-notes');
+  await click(phone, T.start);
+  await screen(phone, 'home');
+  const card = phone.locator('.homework-card');
+  let mistakes = 0;
+  const takesFforA = async ({ cue, midi }) => {
+    if (midi !== F) return;
+    await pressOnScreen(phone, A);
+    mistakes++;
+    assert.equal(await phone.locator('.key[data-state="wrong"] .sticker').innerText(), 'A', 'the wrong key says what it is');
+    assert.equal(await phone.locator('.nudge.lower').count(), cue === 'sheet' ? 1 : 0, 'on the staff an arrow shows the way');
+  };
+  await card.click();
+  await playRound(phone, pressOnScreen, takesFforA);
+  for (const roundsToday of [2, 3]) {
+    await click(phone, T.again);
+    await playRound(phone, pressOnScreen, takesFforA);
+    await phone.getByText(T.dayDone).waitFor({ state: roundsToday === 3 ? 'visible' : 'hidden' });
+  }
+  await click(phone, T.path);
+  await screen(phone, 'home');
+  assert.equal(await card.locator('.suns .icon-sun').count(), 1);
+  step('three rounds of homework at home, always with the same mistake, and the sun is up');
+
+  await card.click();
+  await playNotes(phone, 3, pressOnScreen, takesFforA);
+  await click(phone, T.leave);
+  await screen(phone, 'home');
+  await click(phone, T.forTeacher);
+  await phone.getByText(T.rounds(4), { exact: true }).waitFor();
+  await look(phone, 'for-my-teacher-with-a-sun');
+  const resultsLink = await linkOn(phone);
+  step('a fourth round is left halfway, and it is in the link too');
+
+  // Before the next lesson: the teacher's tablet asks for the PIN first.
+  await teacher.reload();
+  await screen(teacher, 'who');
+  await tapLink(teacher, resultsLink);
+  await screen(teacher, 'gate');
+  await look(teacher, 'gate-for-results');
+  await typePin(teacher, PIN);
+  await teacher.locator('.new-results', { hasText: 'Тэмүүлэн' }).waitFor();
+  await click(teacher, TEACHER.add);
+  await teacher.getByText(TEACHER.results.added(4)).waitFor();
+
+  const numbers = await teacher.locator('.number dd').allInnerTexts();
+  assert.deepEqual([numbers[0], numbers[1], numbers[3].trim()], ['1', '3', TEACHER.daysDone(1, 4)], 'one practice day, three finished rounds');
+  await teacher.getByText(TEACHER.next.mixUp('F', 'A')).waitFor();
+  await teacher.getByText(TEACHER.next.suggestion('F4, A4')).waitFor();
+  await teacher.getByText(TEACHER.playedInstead('A', mistakes)).waitFor();
+  assert.ok((await teacher.locator('.recent').first().innerText()).includes(TEACHER.unfinished));
+  await look(teacher, 'teacher-since-the-lesson');
+  step('the teacher sees the practice day, the mistake and the next homework for it, and the round that was not finished');
+
+  await tapLink(teacher, resultsLink);
+  await teacher.getByText(TEACHER.results.known).waitFor();
+  assert.equal((await saved(teacher)).rounds.length, 5);
+  await teacher.goBack();
+  await teacher.getByText(TEACHER.needYouFirst).waitFor();
+  assert.match(await teacher.locator('button.pupil').first().innerText(), /Тэмүүлэн/, 'whoever needs the teacher stands before Ану');
+  await look(teacher, 'teacher-class-who-comes-first');
+  step('the same link twice adds nothing; in the class list this student now comes first');
+
+  // The next homework: its link opens in a new tab, while the first tab still shows the old homework.
+  await teacher.locator('button.pupil', { hasText: 'Тэмүүлэн' }).click();
+  await click(teacher, TEACHER.next.give);
+  await teacher.getByRole('button', { name: TEACHER.giveHomework, exact: true }).click();
+  await click(teacher, TEACHER.send.button);
+  const nextLink = await linkOn(teacher);
+  await click(phone, T.back);
+  await screen(phone, 'home');
+  const newTab = await phone.context().newPage();
+  await newTab.goto(nextLink);
+  await screen(newTab, 'letter');
+  await click(newTab, T.start);
+  await screen(newTab, 'home');
+  await click(newTab, T.forTeacher);
+  await newTab.getByText(T.rounds(4), { exact: true }).waitFor();
+  await newTab.close();
+  step('new homework does not hide the rounds from before, they can still be sent');
+
+  await card.click();
+  await playRound(phone, pressOnScreen);
+  const { students: [child], rounds } = await saved(phone);
+  assert.notEqual(child.homework.id, homework.id);
+  assert.equal(rounds.at(-1).homeworkId, child.homework.id);
+  await phone.getByText(T.path, { exact: true }).waitFor();
+  step('the first tab plays the new homework too');
+}
+
+// ---------------------------------------------------------------- story 7: the backup copy
+
+async function backupCopy() {
+  const teacher = await visitorWith(smallClass());
+  await click(teacher, T.teacher);
+  await typePin(teacher, PIN);
+  const downloading = teacher.waitForEvent('download');
+  await click(teacher, TEACHER.saveCopy);
+  const download = await downloading;
+  await teacher.getByText(TEACHER.copySaved(download.suggestedFilename())).waitFor();
+  await look(teacher, 'teacher-copy-saved');
+  const file = await download.path();
+  const text = readFileSync(file, 'utf8');
+  assert.equal(JSON.parse(text).note, TEACHER.copyNote, 'the file itself says that it is private');
+  assert.ok(!text.includes('teacherPin'), 'the PIN does not travel');
+  const before = await saved(teacher);
+
+  // Somebody clears the data of the browser. That is also the way out when the PIN is forgotten.
+  await teacher.evaluate(() => localStorage.removeItem('piano-notes'));
+  await teacher.reload();
+  await click(teacher, T.addStudents);
+  await typePin(teacher, '5678');
+  await teacher.getByText(TEACHER.gate.again).waitFor();
+  await typePin(teacher, '5678');
+  await screen(teacher, 'teacher');
+  const choosing = teacher.waitForEvent('filechooser');
+  await click(teacher, TEACHER.openCopy);
+  await (await choosing).setFiles(file);
+  await teacher.getByText(TEACHER.copyAsk).waitFor();
+  assert.equal((await saved(teacher)).students.length, 0, 'only looking into a copy changes nothing');
+  await look(teacher, 'teacher-copy-question');
+  await click(teacher, TEACHER.copyYes);
+  await teacher.getByText(TEACHER.copyOpened).waitFor();
+  await look(teacher, 'teacher-copy-opened');
+
+  const after = await saved(teacher);
+  assert.deepEqual([after.students, after.rounds], [before.students, before.rounds]);
+  assert.equal(after.teacherPin, '5678');
+  step('a copy brings everything back into an empty browser, and the new PIN stays');
+}
+
 // ----------------------------------------------------------------
 
 // The stories do not need each other, so they run at the same time.
-await Promise.all([guestTeacherAndStudents(), pianoOnACable(), pianoByBluetooth()]);
+await Promise.all([
+  guestTeacherAndStudents(), pianoOnACable(), pianoByBluetooth(), homeworkAtHome(), linksAtOddMoments(), lessonCircle(), backupCopy(),
+]).catch(error => {
+  console.error('Seen before it stopped:', problems); // the reason is often in here
+  throw error;
+});
 
 await browser.close();
 server.close();

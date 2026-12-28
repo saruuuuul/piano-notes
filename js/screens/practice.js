@@ -7,7 +7,8 @@
 //
 // One question goes round like this:  show()  ->  onNote()  ->  right(), wrong() or octave()  ->  next()
 
-import { levelById } from '../game/levels.js';
+import { homeworkLevel, isHomeworkRound } from '../game/homework.js';
+import { levelFor } from '../game/levels.js';
 import { createRound } from '../game/round.js';
 import { GLYPHS } from '../music/glyphs.js';
 import { whiteKeys } from '../music/notes.js';
@@ -21,6 +22,7 @@ import { INPUT_ICON, avatar, icon } from '../ui/pictures.js';
 const COUNT_IN_MS = 450;     // one dot of the "get ready"
 const CELEBRATE_MS = 650;    // how long a right answer stays before the next question
 const CROWN_AT = 5;          // this many notes in a row and the animal wears a crown
+const WORTH_SAVING = 3;      // this many notes of a round that is not finished tell the teacher something
 
 // When does the right key start to glow? After so many wrong keys, or after so much waiting.
 // On 'never' levels it takes long, but it does come: nobody may be stuck on a note for ever.
@@ -56,14 +58,23 @@ function replay(el, name) {
   el.dataset.play = name;
 }
 
-export default async function practice(ctx, { levelId }) {
-  const { store, input, sound, student } = ctx;
+/**
+ * @param {object} ctx
+ * @param {{levelId?: number, homework?: boolean}} params one level, or the homework of this student
+ */
+export default async function practice(ctx, { levelId, homework = false }) {
+  const { store, input, sound } = ctx;
 
   // Browsers only allow a microphone, MIDI or Bluetooth just after a tap. The tap that opened this
   // level is still fresh, so this has to come before everything else.
   let connecting = connect();
 
-  const level = levelById(levelId);
+  // A link opens in a new tab on many phones. So look what is saved now, there may be new homework.
+  const student = (await store.listStudents()).find(({ id }) => id === ctx.student.id) ?? ctx.student;
+
+  // The teacher may have taken the homework away a moment ago. Then the newest open level will do.
+  const isHomework = student.homework && (homework || isHomeworkRound(student.homework, levelId));
+  const level = isHomework ? homeworkLevel(student) : levelFor(student, levelId ?? student.openLevel);
   const [low, high] = level.keys;
   const help = HELP[level.guide];
   const history = (await store.listRounds(student.id)).flatMap(round => round.answers);
@@ -220,7 +231,7 @@ export default async function practice(ctx, { levelId }) {
 
     const answer = round.press(midi, clock.now());
     if (answer.result === 'right') right(midi, answer.points, quiet);
-    if (answer.result === 'wrong') wrong(midi, quiet);
+    if (answer.result === 'wrong') wrong(midi, answer.direction, quiet);
     if (answer.result === 'octave') octave(answer.direction);
     animal.classList.toggle('crowned', round.streak >= CROWN_AT);
   }
@@ -241,7 +252,7 @@ export default async function practice(ctx, { levelId }) {
     replay(metronome, 'pop');
     replay(animal, 'hop');
     celebrateAt(key, earned);
-    stand.querySelector('.nudge')?.remove();
+    pointTo(null);
     spokenNews.textContent = `${T.right} ${T.points(round.points)}`;
 
     nextTimer = setTimeout(next, CELEBRATE_MS);
@@ -257,25 +268,37 @@ export default async function practice(ctx, { levelId }) {
     replay(sparks, 'fly');
   }
 
-  function wrong(midi, quiet) {
-    piano.clear(); // forget the wrong key before this one, but keep the glowing key
-    if (hinted) piano.hint(round.current.midi);
-    piano.wrong(midi);
+  /** The key they pressed shows its letter, so the child sees what it was. Sheet music also has a direction. */
+  function wrong(midi, direction, quiet) {
+    forgetLastKey();
+    piano.wrong(midi, round.current.prefer);
     if (!quiet) sound.wrong();
-    stand.querySelector('.nudge')?.remove();
+    pointTo(direction);
     replay(animal, 'tilt');
-    spokenNews.textContent = T.another;
+    spokenNews.textContent = direction ? `${T.another}. ${T[direction]}` : T.another;
     misses++;
     if (misses >= help.misses && !hinted) giveHelp();
   }
 
   /** The right letter in the wrong place: show which way to go. This is not a mistake. */
   function octave(direction) {
-    const up = direction === 'higher';
-    stand.querySelector('.nudge')?.remove();
-    stand.append(h('div', { class: `nudge ${direction}` }, icon(up ? 'up' : 'down', { size: 40 }), T[direction]));
+    forgetLastKey();
+    pointTo(direction);
     replay(animal, 'nod');
     spokenNews.textContent = T[direction];
+  }
+
+  /** The wrong key before this one looks normal again. The glowing key keeps glowing. */
+  function forgetLastKey() {
+    piano.clear();
+    if (hinted) piano.hint(round.current.midi);
+  }
+
+  /** An arrow beside the card, 'higher' or 'lower'. Without a direction the old arrow goes away. */
+  function pointTo(direction) {
+    stand.querySelector('.nudge')?.remove();
+    if (!direction) return;
+    stand.append(h('div', { class: `nudge ${direction}` }, icon(direction === 'higher' ? 'up' : 'down', { size: 40 }), T[direction]));
   }
 
   function next() {
@@ -284,11 +307,22 @@ export default async function practice(ctx, { levelId }) {
     else finish();
   }
 
+  const summary = () =>
+    round.summary({ studentId: student.id, input: input.kind, startedAt, homeworkId: isHomework ? student.homework.id : undefined });
+
   async function finish() {
-    const result = round.summary({ studentId: student.id, input: input.kind, startedAt });
+    const result = summary();
     const saved = await store.saveRound(result);
     if (saved.student) ctx.student = saved.student; // now with the new stars
-    if (!left) ctx.go('results', { round: result, unlocked: saved.unlocked, levelId });
+    if (!left) ctx.go('results', { round: result, unlocked: saved.unlocked, levelId: level.id });
+  }
+
+  /**
+   * The child leaves, or the page is hidden and may never come back. The notes so far still show the
+   * teacher what is hard. If the child goes on later, the finished round takes the place of this one.
+   */
+  function saveSoFar() {
+    if (round.current && round.answered >= WORTH_SAVING) store.saveRound(summary());
   }
 
   // ---------------------------------------------------------------- the world around it
@@ -317,6 +351,7 @@ export default async function practice(ctx, { levelId }) {
     if (document.hidden) {
       clock.pause();
       clearTimeout(helpTimer);
+      saveSoFar();
     } else {
       clock.resume();
       if (waiting && !hinted) waitForHelp();
@@ -327,6 +362,7 @@ export default async function practice(ctx, { levelId }) {
   const stopNotes = input.onNote(onNote);
   const stopStatus = input.onStatus(onStatus);
   document.addEventListener('visibilitychange', onVisibility);
+  addEventListener('pagehide', saveSoFar); // the tab is closing
   keepScreenOn();
   begin();
 
@@ -334,11 +370,13 @@ export default async function practice(ctx, { levelId }) {
     el,
     leave() {
       left = true;
+      saveSoFar();
       clearTimeout(helpTimer);
       clearTimeout(nextTimer);
       stopNotes();
       stopStatus();
       document.removeEventListener('visibilitychange', onVisibility);
+      removeEventListener('pagehide', saveSoFar);
       screenLock?.release();
       // Left while the browser was still asking: a late "allow" must not switch the microphone on.
       if (connecting) input.use('screen');

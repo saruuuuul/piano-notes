@@ -327,10 +327,15 @@ export function picture(id, { size = 72 } = {}) {
 const SPEAKER = 'M4 9.5 H7.2 L12 5.3 V18.7 L7.2 14.5 H4 Z';
 const SMALL_STAR = 'M12 3.4 L14.6 8.9 L20.7 9.7 L16.3 13.9 L17.4 20 L12 17 L6.6 20 L7.7 13.9 L3.3 9.7 L9.4 8.9 Z';
 
+const SMALL_SUN = 'M7.2 12 A4.8 4.8 0 1 1 16.8 12 A4.8 4.8 0 1 1 7.2 12 Z';
+const RAYS = 'M12 1.8 V4.2 M12 19.8 V22.2 M1.8 12 H4.2 M19.8 12 H22.2 M4.8 4.8 L6.5 6.5 M17.5 17.5 L19.2 19.2 M4.8 19.2 L6.5 17.5 M17.5 6.5 L19.2 4.8';
+
 const ICONS = {
   tick: { line: 'M4.8 12.8 L9.9 17.9 L19.4 6.8' },
   star: { fill: SMALL_STAR },
   'star-empty': { line: SMALL_STAR },
+  sun: { fill: SMALL_SUN, line: RAYS }, // a practice day
+  'sun-empty': { line: `${SMALL_SUN} ${RAYS}` },
   back: { line: 'M19.5 12 H5 M11 5.5 L4.5 12 L11 18.5' },
   again: { line: 'M19 12.5 A7.2 7.2 0 1 1 16.4 6.6 L18.8 8.8 M19.2 3.6 V9.2 H13.6' },
   play: { fill: 'M8 5.2 V18.8 L19 12 Z' },
@@ -351,6 +356,9 @@ const ICONS = {
   down: { line: 'M12 4.5 V19 M5.5 13 L12 19.5 L18.5 13' },
   wave: { line: 'M3.5 10.5 V13.5 M7.75 7.5 V16.5 M12 4 V20 M16.25 7.5 V16.5 M20.5 10.5 V13.5' },
   crown: { fill: 'M4.5 18 L3 7.5 L8.2 11.5 L12 5 L15.8 11.5 L21 7.5 L19.5 18 Z' },
+  letter: { line: 'M3.5 5.8 H20.5 V18.4 H3.5 Z M4.2 6.6 L12 13 L19.8 6.6' },
+  share: { fill: 'M3.6 12 a2.4 2.4 0 1 1 4.8 0 a2.4 2.4 0 1 1 -4.8 0 M15.6 5.5 a2.4 2.4 0 1 1 4.8 0 a2.4 2.4 0 1 1 -4.8 0 M15.6 18.5 a2.4 2.4 0 1 1 4.8 0 a2.4 2.4 0 1 1 -4.8 0', line: 'M6 12 L18 5.5 M6 12 L18 18.5' },
+  copy: { line: 'M9 8.5 H20 V20.5 H9 Z M15.5 8 V3.5 H4 V15.5 H8.5' },
 };
 
 /** Which icon belongs to which way of playing. */

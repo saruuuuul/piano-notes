@@ -1,5 +1,6 @@
 // The door to the teacher area: a PIN of 4 digits. The first time, the teacher makes one up.
 // It has its own number pad, because the keyboard of a phone on its side covers the whole screen.
+// A link with results stops here first. After the PIN it goes on to the letter.
 
 import { T } from '../strings/teacher.js';
 import { backButton } from '../ui/back.js';
@@ -10,7 +11,11 @@ const PIN_LENGTH = 4;
 /** So you see the fourth dot fill before the screen changes. */
 const SHORT_PAUSE_MS = 220;
 
-export default async function gate(ctx) {
+/**
+ * @param {object} ctx
+ * @param {{letter?: string}} params a letter with results that waits behind this door
+ */
+export default async function gate(ctx, { letter } = {}) {
   const isNew = !(await ctx.store.hasTeacher());
   let digits = '';
   let firstPin = null; // only when making a PIN: what was entered the first time
@@ -40,7 +45,8 @@ export default async function gate(ctx) {
 
   function open() {
     ctx.teacherOk = true;
-    ctx.go('teacher');
+    if (letter) ctx.go('letter', { letter });
+    else ctx.go('teacher');
   }
 
   async function makePin(pin) {
@@ -95,7 +101,7 @@ export default async function gate(ctx) {
 
   const digitKey = digit => h('button', { type: 'button', class: 'gate-key', onclick: () => press(digit) }, digit);
 
-  say(isNew ? T.gate.create : T.gate.enter, isNew ? T.gate.createWhy : '');
+  say(isNew ? T.gate.create : T.gate.enter, isNew ? T.gate.createWhy : letter ? T.gate.forResults : '');
   showDots();
 
   const el = h('div', { class: 'desk gate' },

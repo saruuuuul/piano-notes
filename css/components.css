@@ -22,6 +22,22 @@
 }
 .round-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--wall-dark); }
 
+/* How far is the child today, and with the homework? See js/ui/progress.js. */
+.dots, .suns { display: inline-flex; align-items: center; }
+.dots { gap: 7px; }
+.dots i { flex: none; width: 16px; height: 16px; border-radius: 50%; background: var(--ivory-shade); box-shadow: inset 1.5px 2px 3px rgb(90 50 10 / .45); }
+.dots i.lit { background: radial-gradient(circle at 34% 26%, #fff0b8, var(--brass) 60%); box-shadow: 0 2px 0 #b98408; }
+.suns { gap: 3px; color: #d18e00; }
+.suns .icon-sun-empty { opacity: .4; }
+
+/* A link to share or to copy. See js/ui/sendlink.js. */
+.send-link { width: 100%; }
+.send-link .field { max-width: none; font-size: 16px; text-overflow: ellipsis; }
+.send-link .buttons { margin-top: 12px; }
+.send-link .field-help { min-height: 0; margin-top: 12px; }
+.send-link .field-help:empty { display: none; }
+@media (max-width: 480px) { .send-link .buttons { flex-wrap: nowrap; gap: 8px; } .send-link .btn { flex: 1 1 auto; padding-inline: 10px; gap: 7px; font-size: 17px; } }  /* side by side */
+
 /* ---------- The cue: a sheet of paper that fills its box ---------- */
 
 .cue {
@@ -128,13 +144,15 @@
 .key.black:is(.held, .down) { translate: 0 3px; box-shadow: 1px 2px 3px rgb(30 12 0 / .6); }
 .key.black:is(.held, .down)::before { bottom: 5cqh; }
 
-/* Stickers: colour and letter together, near the front where the finger lands. */
+/* Stickers: colour and letter together, near the front where the finger lands. On the first levels
+   the white keys always show them. After that a key shows its sticker only when it was the wrong one. */
 .sticker {
   position: absolute;
   left: 50%;
   bottom: 9cqh;
   translate: -50% 0;
-  width: min(70cqw, 25cqh, 58px);
+  --size: min(70cqw, 25cqh, 58px);
+  width: var(--size);
   aspect-ratio: 1;
   display: none;
   place-items: center;
@@ -143,10 +161,10 @@
   box-shadow: 0 2px 3px rgb(60 30 0 / .4), inset -2px -3px 5px rgb(0 0 0 / .18);
   color: var(--on-paint);
   font-weight: 900;
-  font-size: min(44cqw, 16cqh, 36px);
+  font-size: calc(var(--size) * .62);
   line-height: 1;
 }
-.with-stickers .sticker { display: grid; }
+.with-stickers .white .sticker { display: grid; }
 
 /* Right: the whole key is green, and a tick takes the place of the sticker. */
 .key[data-state='right'] { --top: #48ee9d; --face: var(--right); --front: #0b8f4d; z-index: 1; }
@@ -171,12 +189,16 @@
 .key.white[data-state='wrong'] { --top: #ece3d1; --face: #dcd0b9; }
 .key[data-state='wrong']::before { outline: 4px dashed var(--ink); outline-offset: -7px; }
 .key.black[data-state='wrong']::before { outline: 3px dashed var(--ivory-shade); outline-offset: -3px; }
+/* The letter of a wrong key must be readable, also on thin keys. There the sticker is wider than its key. */
+.key[data-state='wrong'] .sticker { --size: max(30px, min(70cqw, 25cqh, 58px)); display: grid; }
+.key.black[data-state='wrong'] .sticker { --size: clamp(32px, 90cqw, 50px); bottom: 5cqh; font-size: calc(var(--size) * .5); }
+.key.white[data-state='wrong'] { z-index: 1; }
 @keyframes shake { 20%, 60% { transform: translateX(-5px); } 40%, 80% { transform: translateX(5px); } }
 
 /* Hint: the key glows like brass and dips by itself, as if to say "press me". */
 .key[data-state='hint'] { --top: #ffe28a; --face: var(--brass); --front: #a87407; z-index: 1; animation: press-me 1.1s ease-in-out infinite; }
 .key.black[data-state='hint'] { z-index: 2; }
-.key[data-state='hint'] .sticker { display: grid; }  /* brass looks like the yellow of E, so the key shows its own colour too */
+.white[data-state='hint'] .sticker { display: grid; }  /* brass looks like the yellow of E, so the key shows its own colour too */
 .key[data-state='hint']::before { box-shadow: 0 0 22px 7px rgb(255 201 61 / .75); }
 @keyframes press-me { 0%, 100% { transform: none; } 50% { transform: translateY(6px); } }
 

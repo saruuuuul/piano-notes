@@ -1,13 +1,18 @@
 // The end of a round. It always feels good: stars, points, a happy animal, and what to try next.
+//
+// With homework there is one more moment. After the third round of today the sun comes up behind the
+// animal, and the screen says "done": now it is time for the real piano, not for one more round.
 
-import { LEVELS, levelById } from '../game/levels.js';
-import { noteStats } from '../game/stats.js';
+import { homeworkProgress } from '../game/homework.js';
+import { LEVELS } from '../game/levels.js';
+import { noteStats, wasTinted } from '../game/stats.js';
 import { label, look, whiteKeys, isBlack } from '../music/notes.js';
 import { T } from '../strings/student.js';
 import { backButton } from '../ui/back.js';
 import { cue } from '../ui/cue.js';
 import { h, s } from '../ui/dom.js';
 import { avatar, icon } from '../ui/pictures.js';
+import { dots, suns } from '../ui/progress.js';
 
 const NOTES_TO_PRACTISE = 2;
 
@@ -23,9 +28,17 @@ function littleKeys(midi) {
 }
 
 export default async function results(ctx, { round, unlocked, levelId }) {
-  const { student, sound } = ctx;
-  const level = levelById(levelId);
-  const next = LEVELS.find(({ id }) => id === levelId + 1 && id <= student.openLevel);
+  const { student, sound, store } = ctx;
+
+  // Was this round homework? Then `progress` counts it already, because it is saved.
+  const { homework } = student;
+  const progress = round.homeworkId && round.homeworkId === homework?.id
+    && homeworkProgress(homework, await store.listRounds(student.id), Date.now());
+  const done = progress && (progress.todayDone || progress.allDone);
+
+  // The level after this one, if it is open. Homework stays with its own notes until today is done.
+  // Chosen notes belong to no level (null), so nothing comes after them.
+  const next = !progress && levelId !== null && LEVELS.find(({ id }) => id === levelId + 1 && id <= student.openLevel);
 
   // The notes that needed another try, hardest first, shown the way they were asked.
   const toPractise = noteStats([round])
@@ -36,12 +49,25 @@ export default async function results(ctx, { round, unlocked, levelId }) {
   const card = answer => h('button', {
     class: 'practise-card paper', type: 'button', 'aria-label': T.hearNote(label(answer.midi, answer.prefer)), onclick: () => sound.play(answer.midi),
   },
-    h('span', { class: 'practise-cue' }, cue({ ...answer, tint: level.tint })),
+    h('span', { class: 'practise-cue' }, cue({ ...answer, tint: wasTinted(round, answer) })),
     littleKeys(answer.midi));
 
   const button = (kind, picture, text, action) => h('button', { class: `btn ${kind}`, type: 'button', onclick: action }, picture, text);
-  const again = kind => button(kind, icon('again', { size: 26 }), T.again, () => ctx.go('practice', { levelId }));
+  const again = kind => button(kind, icon('again', { size: 26 }), T.again,
+    () => ctx.go('practice', progress ? { homework: true } : { levelId }));
   const goHome = () => ctx.go('home', { levelId });
+
+  /** The yellow button is what we suggest, the quiet one is the other choice. */
+  function nextSteps() {
+    if (done) return [again('quiet'), button('', icon('back', { size: 26 }), T.path, goHome)];
+    if (next) return [again('quiet'), button('', icon('play', { size: 26 }), T.next, () => ctx.go('practice', { levelId: next.id }))];
+    return [button('quiet', icon('back', { size: 26 }), T.path, goHome), again('')];
+  }
+
+  const doneForToday = () => h('div', { class: 'day-done paper' },
+    h('h2', {}, progress.allDone ? T.homeworkDone : T.dayDone),
+    suns(progress.days, progress.of),
+    h('p', {}, T.playYourPiece));
 
   const el = h('section', { class: 'results' },
     h('div', { class: 'party', 'aria-hidden': 'true' }, Array.from({ length: 18 }, () => h('i', {}))),
@@ -49,15 +75,15 @@ export default async function results(ctx, { round, unlocked, levelId }) {
     h('div', { class: 'seat' },
       h('div', { class: 'big-stars', role: 'img', 'aria-label': T.stars(round.stars) },
         [1, 2, 3].map(n => icon(n <= round.stars ? 'star' : 'star-empty'))),
-      h('div', { class: 'sitter' }, avatar(student.avatar))),
+      h('div', { class: 'sitter' }, done && icon('sun'), avatar(student.avatar))),
     h('div', { class: 'lid' }),
     h('div', { class: 'front' },
       h('p', { class: 'score' }, icon('star', { size: 34 }), h('b', {}, round.points), h('span', { class: 'only-spoken' }, T.points(round.points))),
       unlocked && h('p', { class: 'unlocked' }, h('span', { class: 'disc' }, unlocked), T.newLevel(unlocked)),
-      toPractise.length > 0 && h('div', { class: 'practise' }, h('h2', {}, T.practiseThese), h('div', { class: 'practise-cards' }, toPractise.map(card))),
-      h('div', { class: 'next-steps' },
-        next ? [again('quiet'), button('', icon('play', { size: 26 }), T.next, () => ctx.go('practice', { levelId: next.id }))]
-          : [button('quiet', icon('back', { size: 26 }), T.path, goHome), again('')])));
+      // When today is done there is only one message. The missed notes come back tomorrow.
+      done ? doneForToday()
+        : toPractise.length > 0 && h('div', { class: 'practise' }, h('h2', {}, T.practiseThese), h('div', { class: 'practise-cards' }, toPractise.map(card))),
+      h('div', { class: 'next-steps' }, nextSteps(), progress && !done && dots(progress.today))));
 
   sound.finish(round.stars);
   return { el };

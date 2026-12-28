@@ -28,6 +28,27 @@ export default {
   stop: (number, name, stars) => `${number}-р түвшин, ${name}, од: ${stars}/3`,
   closedStop: number => `${number}-р түвшин хаалттай байна`,
 
+  // Гэрийн даалгаврын карт (замын дээр)
+  homework: 'Гэрийн даалгавар',
+  level: number => `${number}-р түвшин`,
+  today: (done, all) => `Өнөөдөр: ${done}/${all}`,
+  suns: (done, all) => `Нар: ${done}/${all}`,
+  dayDone: 'Өнөөдрийнх боллоо!',
+  homeworkDone: 'Даалгавар дууслаа!',
+
+  // Холбоосоор ирсэн даалгавар (js/screens/letter.js)
+  start: 'Эхлэх',
+  homeworkIsHere: 'Энэ даалгавар энд аль хэдийн байгаа',
+  forGrownUps: 'Томчуудад: энэ холбоосыг хүүхдийн дасгал хийх утас, таблет дээр нээнэ үү. Бүх зүйл зөвхөн тэр төхөөрөмж дээр хадгалагдана.',
+
+  // «Багшдаа илгээх»: буцах зам (js/screens/send.js)
+  forTeacher: 'Багшдаа илгээх',
+  rounds: rounds => `${rounds} дасгал`,
+  newestOnly: rounds => `Холбоос дотор зөвхөн хамгийн сүүлийн ${rounds} дасгал багтана.`,
+  showOrSend: 'Үүнийг хичээл дээр үзүүлээрэй, эсвэл холбоосыг багшдаа илгээгээрэй. Холбоос дотор нэр байхгүй.',
+  resultsMessage: 'Пианогийн дасгалын дүн',
+  playFirst: 'Эхлээд тоглоорой! Дараа нь үзүүлэх юмтай болно.',
+
   // Дасгал
   leave: 'Зогсоод буцах',
   soundOn: 'Дууг нээх',
@@ -53,6 +74,7 @@ export default {
   // Дүн
   stars: stars => `${stars} од!`,
   newLevel: number => `${number}-р түвшин нээгдлээ!`,
+  playYourPiece: 'Одоо зохиолоо пиано дээр тоглоорой',
   practiseThese: 'Эдгээрийг давтаарай',
   hearNote: name => `${name} нотыг сонсох`,
   again: 'Дахиад',
@@ -62,5 +84,7 @@ export default {
   // Онооны самбар
   thisWeek: 'Энэ долоо хоног',
   allTime: 'Нийт',
+  practiceDays: days => `Дасгал хийсэн өдөр: ${days}`,
+  sunRule: rounds => `Өдөрт ${rounds} дасгал хийвэл нар мандана`,
   nobodyYet: 'Одоохондоо сурагч алга',
 };

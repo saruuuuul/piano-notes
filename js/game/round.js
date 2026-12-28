@@ -13,6 +13,10 @@ const FIRST_TRY_POINTS = 10;
 const SPEED_POINTS = 5;
 const HELPED_POINTS = 4;
 
+// Which share of the notes must be right first time?
+const THREE_STARS = 0.9;
+const TWO_STARS = 0.7;
+
 // Only a note's latest answers decide if it is hard. What was hard last month may be easy today.
 const RECENT_ANSWERS = 8;
 
@@ -75,39 +79,66 @@ function speedBonus(ms, pace) {
   return Math.round(SPEED_POINTS * Math.min(1, Math.max(0, left)));
 }
 
-function starsFor(share) {
-  if (share >= 0.9) return 3;
-  return share >= 0.7 ? 2 : 1; // finishing a round is always worth a star
+/** The points for one answered note. */
+const pointsFor = (answer, pace) =>
+  (rightFirstTime(answer) ? FIRST_TRY_POINTS + speedBonus(answer.ms, pace) : HELPED_POINTS);
+
+const shareRight = answers => answers.filter(rightFirstTime).length / answers.length;
+
+function starsFor(answers) {
+  const share = shareRight(answers);
+  const sheets = answers.filter(answer => answer.cue === 'sheet');
+  // Two stars open the next level, so they must mean "can read this". Without this rule a child could
+  // miss nearly every note on the staff and make up for it with the easy colour and letter cards.
+  const canRead = sheets.length === 0 || shareRight(sheets) >= TWO_STARS;
+  if (share >= THREE_STARS && canRead) return 3;
+  return share >= TWO_STARS && canRead ? 2 : 1; // finishing a round is always worth a star
+}
+
+/**
+ * What is a finished round worth? This is the only place where points and stars are worked out, so a
+ * round that arrives from another device gets exactly what it would have got here.
+ * @param {object[]} answers all answers of a FINISHED round. An unfinished one is worth nothing.
+ * @param {{pace: number}} level the level it was played on. Only its pace is needed.
+ * @returns {{points: number, stars: 1|2|3}}
+ */
+export function rate(answers, level) {
+  const points = answers.reduce((sum, answer) => sum + pointsFor(answer, level.pace), 0);
+  return { points, stars: starsFor(answers) };
 }
 
 /**
  * Start a round.
  * @param {object} options
- * @param {object} options.level one row of LEVELS
+ * @param {object} options.level one row of LEVELS, or what levelFor() or homeworkLevel() made of it
  * @param {object[]} [options.history] this student's earlier answers in one flat list, oldest first
  * @param {() => number} [options.random] gives a number from 0 up to 1, like Math.random
  */
 export function createRound({ level, history = [], random = Math.random }) {
   const answers = [];
+  const onlyTwoLetters = new Set(level.notes.map(pitchClass)).size === 2;
   let cueBag = [];
+  let id = null;
 
   // About the question on the music stand now. `current` is null when the round is finished.
   let current = null;
-  let answered = false;
+  let found = false;    // the right key was played, and next() was not called yet
   let misses = 0;
+  let played = null;    // the first key that was not the right one
   let hinted = false;
   let shownAt = null;
 
-  let points = 0;
   let streak = 0;
-  let bestStreak = 0;
   let durationMs = 0;
   let lastMoment = null;
 
   function pickNote(cue) {
     const possible = level.notes.filter(midi => {
       if (cue === 'colour' && isBlack(midi)) return false; // black keys have no colour
-      // Never the same LETTER twice in a row, not even in another octave: a card with "C"
+      // Homework may have only two letters. If they always took turns, a child could play the round
+      // with closed eyes. So a letter may come again, if it is shown in another way than before.
+      if (onlyTwoLetters && current && cue !== current.cue) return true;
+      // Otherwise never the same LETTER twice in a row, not even in another octave: a card with "C"
       // followed by another card with "C" looks as if nothing happened.
       return !current || pitchClass(midi) !== pitchClass(current.midi);
     });
@@ -138,8 +169,9 @@ export function createRound({ level, history = [], random = Math.random }) {
       clef: chooseClef(midi, level.notes, random),
       tint: level.tint,
     };
-    answered = false;
+    found = false;
     misses = 0;
+    played = null;
     hinted = false;
   }
 
@@ -158,14 +190,13 @@ export function createRound({ level, history = [], random = Math.random }) {
     const ms = Math.round(limitWait(now - shownAt));
     const { midi, cue, clef, prefer } = current; // how it was asked, so the note can be shown like that again
     const answer = { midi, cue, clef, prefer, ms, misses, hinted };
-    const clean = rightFirstTime(answer);
-    const earned = clean ? FIRST_TRY_POINTS + speedBonus(ms, level.pace) : HELPED_POINTS;
+    // Reading a note by its colour is much easier than reading a black one, so remember which it was.
+    if (cue === 'sheet') answer.tint = current.tint && !isBlack(midi);
+    if (played !== null) answer.played = played;
     answers.push(answer);
-    answered = true;
-    points += earned;
-    streak = clean ? streak + 1 : 0;
-    bestStreak = Math.max(bestStreak, streak);
-    return { result: 'right', points: earned, streak };
+    found = true;
+    streak = rightFirstTime(answer) ? streak + 1 : 0;
+    return { result: 'right', points: pointsFor(answer, level.pace), streak };
   }
 
   ask();
@@ -175,8 +206,10 @@ export function createRound({ level, history = [], random = Math.random }) {
     total: level.questions,
     /** The question to show, or null when the round is finished. Its `index` counts from 0. */
     get current() { return current; },
+    /** How many notes are answered so far. */
+    get answered() { return answers.length; },
     /** All points so far. */
-    get points() { return points; },
+    get points() { return rate(answers, level).points; },
     /** Notes in a row that were right first time, without help. */
     get streak() { return streak; },
 
@@ -187,22 +220,25 @@ export function createRound({ level, history = [], random = Math.random }) {
      * The student played a key.
      * @returns {{result: 'right'|'wrong'|'octave'|'ignored', points: number, streak: number, direction?: 'higher'|'lower'}}
      *   `points` is what this one key earned. The total is in round.points.
+     *   `direction` is where the right key is, seen from the key that was played. Only on sheet music.
      */
     press(midi, now) {
-      if (!current || answered || shownAt === null) return { result: 'ignored', points: 0, streak };
+      if (!current || found || shownAt === null) return { result: 'ignored', points: 0, streak };
       countTime(now);
       const sameLetter = pitchClass(midi) === pitchClass(current.midi);
       // A colour or a letter says nothing about high or low, so any C is a right C.
       // Sheet music does say it, so there it must be the exact key.
-      const right = current.cue === 'sheet' ? midi === current.midi : sameLetter;
+      const onStaff = current.cue === 'sheet';
+      const right = onStaff ? midi === current.midi : sameLetter;
       if (right) return rightAnswer(now);
-      if (sameLetter) {
-        // The student read the letter correctly. That deserves a pointer, not a mistake.
-        return { result: 'octave', points: 0, streak, direction: current.midi > midi ? 'higher' : 'lower' };
-      }
+
+      played ??= midi;
+      const pointer = onStaff && { direction: current.midi > midi ? 'higher' : 'lower' };
+      // Right letter, wrong octave: the student read the letter correctly. That is not a mistake.
+      if (sameLetter) return { result: 'octave', points: 0, streak, ...pointer };
       misses++;
       streak = 0;
-      return { result: 'wrong', points: 0, streak };
+      return { result: 'wrong', points: 0, streak, ...pointer };
     },
 
     /** Call this when the app shows the right key. The note then earns fewer points. */
@@ -215,25 +251,32 @@ export function createRound({ level, history = [], random = Math.random }) {
      * so calling it twice by accident can never skip a question.
      */
     next(now) {
-      if (current && answered) {
+      if (current && found) {
         ask();
         start(now);
       }
       return current;
     },
 
-    /** The finished round in the shape the store saves. */
-    summary({ studentId, input, startedAt }) {
+    /**
+     * The round in the shape the store saves. This may be asked at any time and more than once: when a
+     * child leaves halfway, the round is saved as unfinished, and finishing it later replaces it.
+     * That works because the id always stays the same.
+     */
+    summary({ studentId, input, startedAt, homeworkId }) {
+      id ??= `round-${startedAt.toString(36)}-${random().toString(36).slice(2, 10)}`;
+      const unfinished = answers.length < level.questions;
       return {
-        id: `round-${startedAt.toString(36)}-${random().toString(36).slice(2, 10)}`,
+        id,
         studentId,
         levelId: level.id,
         startedAt,
         durationMs: Math.round(durationMs),
         input,
-        points,
-        stars: starsFor(answers.filter(rightFirstTime).length / level.questions),
-        bestStreak,
+        ...rate(answers, level),
+        // Otherwise a child could collect points by starting rounds and never finishing them.
+        ...(unfinished && { unfinished: true, points: 0, stars: 0 }),
+        ...(homeworkId && { homeworkId }),
         answers: [...answers],
       };
     },

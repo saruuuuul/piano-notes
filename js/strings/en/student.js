@@ -28,6 +28,27 @@ export default {
   stop: (number, name, stars) => `Level ${number}, ${name}, ${stars} of 3 stars`,
   closedStop: number => `Level ${number}, still closed`,
 
+  // The homework card above the path
+  homework: 'Homework',
+  level: number => `Level ${number}`,
+  today: (done, all) => `Today ${done} of ${all}`,
+  suns: (done, all) => `${done} of ${all} suns`,
+  dayDone: 'Done for today!',
+  homeworkDone: 'Homework finished!',
+
+  // Homework came by link (js/screens/letter.js)
+  start: 'Start',
+  homeworkIsHere: 'This homework is here already',
+  forGrownUps: 'For grown-ups: open this link on the phone or tablet your child plays on. Everything stays on that device.',
+
+  // "For my teacher": the way back (js/screens/send.js)
+  forTeacher: 'For my teacher',
+  rounds: rounds => (rounds === 1 ? '1 round' : `${rounds} rounds`),
+  newestOnly: rounds => `Only the newest ${rounds} rounds fit into the link.`,
+  showOrSend: 'Show this in the lesson, or send the link to your teacher. There is no name in it.',
+  resultsMessage: 'Piano practice',
+  playFirst: 'Play first! Then there is something to show here.',
+
   // Practice
   leave: 'Stop and go back',
   soundOn: 'Turn the sound on',
@@ -53,6 +74,7 @@ export default {
   // Results
   stars: stars => (stars === 1 ? '1 star!' : `${stars} stars!`),
   newLevel: number => `Level ${number} is open!`,
+  playYourPiece: 'Now play your piece on the piano',
   practiseThese: 'Practise these',
   hearNote: name => `Hear ${name}`,
   again: 'Again',
@@ -62,5 +84,7 @@ export default {
   // Scoreboard
   thisWeek: 'This week',
   allTime: 'All time',
+  practiceDays: days => (days === 1 ? '1 practice day' : `${days} practice days`),
+  sunRule: rounds => `${rounds} rounds in one day make a sun`,
   nobodyYet: 'No students yet',
 };
