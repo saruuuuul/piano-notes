@@ -7,6 +7,7 @@
 //
 // All portraits and pictures use a 100 x 100 grid: (0, 0) is the top left, (50, 50) the middle.
 
+import { N } from '../strings/names.js';
 import { s } from './dom.js';
 
 // ---------------------------------------------------------------- the paint box
@@ -78,7 +79,7 @@ const blush = (x, y, size = 5.5) => bothDots(x, y, size, size * 0.68, '#ff6f6f',
 // ---------------------------------------------------------------- the animals
 
 const ANIMALS = {
-  cat: { name: 'Cat', wall: '#5fa9c9', draw: () => [
+  cat: { wall: '#5fa9c9', draw: () => [
     shoulders('#f0913a'), chinShadow(),
     bothForms('M20 48 C16 33 15 20 18 12 C19.5 8.5 23.5 8.5 27 11 C35 17 42 24 47 32 Z', '#f0913a'),
     bothForms('M24.5 38 C22 29 21.5 22 23 17.5 C29 21 35 27 39 32 Z', '#f7a79c'),
@@ -93,7 +94,7 @@ const ANIMALS = {
     bothLines('M32 64 L11 60.5 M32 68 L12 71', '#fff6e8', 1.5),
   ] },
 
-  dog: { name: 'Dog', wall: '#f2c14e', draw: () => [
+  dog: { wall: '#f2c14e', draw: () => [
     shoulders('#f3e3c8'), chinShadow(),
     line('M30 82 C40 90 60 90 70 82', '#d3383f', 7), ball(50, 92.5, 5.5, 5.5, '#ffc93d'),
     s('g', { transform: 'rotate(-7 50 60)' },
@@ -108,7 +109,7 @@ const ANIMALS = {
       line('M32 35.5 C34 33 38 32.5 40 34', '#c99e6d', 2.4), line('M60.5 33 C62.5 30.5 66.5 31 68.5 33.5', '#6e3b1d', 2.4)),
   ] },
 
-  rabbit: { name: 'Rabbit', wall: '#74bd93', draw: () => [
+  rabbit: { wall: '#74bd93', draw: () => [
     shoulders('#efe6df'), chinShadow(),
     ball(36, 27, 9.5, 24, '#f4ece6', -8), dot(36.3, 28.5, 5, 18, '#f59fab', -8),
     form('M56 46 C53 32 53 17 59 11 C65 6 73 11 75 20 C77 29 75 38 71 47 Z', '#f4ece6'), flat('M60.5 42 C58.5 32 59 22 64 18 C70 20 71 32 67.5 42 Z', '#f59fab'),
@@ -121,7 +122,7 @@ const ANIMALS = {
     line('M50 72.6 C50 77 44.5 78.2 41.5 75.6 M50 72.6 C50 77 55.5 78.2 58.5 75.6', '#8d5a5c', 1.9),
   ] },
 
-  bear: { name: 'Bear', wall: '#f0d9a0', draw: () => [
+  bear: { wall: '#f0d9a0', draw: () => [
     shoulders('#8b522d'), chinShadow(),
     bothBalls(23, 28, 12.5, 12.5, '#8b522d'), bothBalls(24.5, 29.5, 7, 7, '#d99c6c'),
     form('M50 20 C70 20 84 34 84 52 C84 70 69 81 50 81 C31 81 16 70 16 52 C16 34 30 20 50 20 Z', '#9f6238'),
@@ -131,7 +132,7 @@ const ANIMALS = {
     bothEyes(34.5, 48, 5.4), bothLines('M29 38.5 C31.5 35.8 36 35.5 38.5 37.2', '#6d3c1d', 2.8), blush(26, 60, 6),
   ] },
 
-  fox: { name: 'Fox', wall: '#2f7566', draw: () => [
+  fox: { wall: '#2f7566', draw: () => [
     shoulders('#e2621c'), form('M32 82 C40 78 60 78 68 82 C64 92 58 98 50 104 C42 98 36 92 32 82 Z', '#fff4e4'), chinShadow(),
     bothForms('M19 48 C15 36 15.5 24 19 14.5 C20.3 11.5 24 11 27 13.5 C35 20 42 27 46 35 Z', '#e2621c'),
     bothForms('M17 22.5 C17.5 19.5 18.2 16.8 19 14.5 C20.3 11.5 24 11 27 13.5 C30.3 16.2 33.4 19 36.2 21.8 C30 23.5 23 24.5 17 22.5 Z', '#47251c'),
@@ -143,7 +144,7 @@ const ANIMALS = {
     bothEyes(34.5, 52, 5.6), line('M28 45 C30.5 42 36 42 39 44.6 M60.5 42.5 C63.5 39 69 39.4 72 43', '#47251c', 2.6),
   ] },
 
-  owl: { name: 'Owl', wall: '#3d4488', draw: () => [
+  owl: { wall: '#3d4488', draw: () => [
     form('M12 106 C10 84 24 74 50 74 C76 74 90 84 88 106 Z', '#a5673a'),
     form('M28 106 C28 84 38 78 50 78 C62 78 72 84 72 106 Z', '#f2d9ae'),
     line('M37 91 C39 95 43 95 45 91 M46.5 91 C48 95 52 95 53.5 91 M55 91 C57 95 61 95 63 91', '#c08a55', 2.2), chinShadow(),
@@ -155,7 +156,7 @@ const ANIMALS = {
     form('M50 52 C54.5 53 57 57 55.5 61.5 C54.5 65.5 52 69 50 71 C48 69 45.5 65.5 44.5 61.5 C43 57 45.5 53 50 52 Z', '#f28a1f'),
   ] },
 
-  frog: { name: 'Frog', wall: '#f59c93', draw: () => [
+  frog: { wall: '#f59c93', draw: () => [
     shoulders('#56a83d'), flat('M31 106 C31 90 39 84 50 84 C61 84 69 90 69 106 Z', '#d6eb9b'), chinShadow(),
     bothBalls(29, 31, 15, 15, '#5fb344'),
     form('M50 32 C74 32 90 43 90 58 C90 74 73 83 50 83 C27 83 10 74 10 58 C10 43 26 32 50 32 Z', '#6cc24d'),
@@ -166,7 +167,7 @@ const ANIMALS = {
     bothDots(45, 49.5, 1.5, 1.9, '#2f6a22', 20), bothDots(18, 65, 5.5, 3.8, '#ffa58f', 0, 0.75),
   ] },
 
-  penguin: { name: 'Penguin', wall: '#a9dcee', draw: () => [
+  penguin: { wall: '#a9dcee', draw: () => [
     form('M10 106 C11 84 28 76 50 76 C72 76 89 84 90 106 Z', '#2f3a5c'), form('M30 106 C30 88 38 82 50 82 C62 82 70 88 70 106 Z', '#fffdf8'),
     line('M50 18 C48 12 51 8 55 7 M51 18 C52 13 56 11.5 60 12.5', '#2f3a5c', 4),
     form('M50 15 C70 15 83 29 83 48 C83 68 69 80 50 80 C31 80 17 68 17 48 C17 29 30 15 50 15 Z', '#2f3a5c'),
@@ -179,7 +180,7 @@ const ANIMALS = {
     line('M36.5 80.5 L35 90 M50 82.5 L50 91.5 M63.5 80.5 L65 90', '#ffd9a0', 3.4),
   ] },
 
-  panda: { name: 'Panda', wall: '#d9705f', draw: () => [
+  panda: { wall: '#d9705f', draw: () => [
     shoulders('#2f2a33'), chinShadow(),
     bothBalls(22, 27, 12.5, 12.5, '#2f2a33'),
     form('M50 19 C71 19 85 33 85 51 C85 70 70 81 50 81 C30 81 15 70 15 51 C15 33 29 19 50 19 Z', '#fffaf3'),
@@ -191,7 +192,7 @@ const ANIMALS = {
     line('M57 71.5 L78 80', '#4f8f35', 4), form('M74 78 C78 68 88 66 95 69 C92 77 84 82 74 78 Z', '#6fbf4b'), form('M73 79 C80 80 87 87 87 94 C79 94 73 88 73 79 Z', '#5dab3d'),
   ] },
 
-  sheep: { name: 'Sheep', wall: '#7fb6e6', draw: () => [
+  sheep: { wall: '#7fb6e6', draw: () => [
     ball(24, 94, 17, 14, '#efe7d6'), ball(76, 94, 17, 14, '#efe7d6'), ball(50, 95, 20, 15, '#f4eddf'),
     bothBalls(20, 50, 14, 7, '#6b4a3d', 24), bothDots(20, 51, 8.5, 3.4, '#c98a80', 24),
     ball(31, 38, 14, 13, '#f1e9d8'), ball(69, 38, 14, 13, '#f1e9d8'), ball(33, 24, 13, 12, '#f7f1e4'), ball(67, 24, 13, 12, '#f7f1e4'), ball(50, 18, 14, 12, '#fbf6ec'),
@@ -202,7 +203,7 @@ const ANIMALS = {
     line('M50 74 L50 76 C47.5 80 43 79.5 41 76 M50 76 C52.5 80 57 79.5 59 76', '#3a2320', 2.1),
   ] },
 
-  horse: { name: 'Horse', wall: '#b9cf8d', draw: () => [
+  horse: { wall: '#b9cf8d', draw: () => [
     form('M20 106 C24 84 30 66 34 52 L66 52 C70 66 76 84 80 106 Z', '#a04f24'),
     form('M64 14 C80 20 86 40 84 62 C83 78 90 90 86 106 L70 106 C74 84 68 60 62 40 Z', '#40231a'),
     bothForms('M34 36 C27 28 25.5 17 29 9 C30 6.5 33 7 35 9 C41 15 45 22 45 29 Z', '#a95526'), bothDots(34.5, 21.5, 2.8, 7.5, '#6b2f15', -14),
@@ -214,7 +215,7 @@ const ANIMALS = {
     form('M42 12 C50 5 62 8 63 15 C58 18 54 24 49 32 C45 38 37 40 32 38 C37 32 36 20 42 12 Z', '#40231a'), form('M50 11 C58 8 66 14 65 22 C62 28 58 30 55 31 C55 24 53 17 50 11 Z', '#54301f'),
   ] },
 
-  camel: { name: 'Camel', wall: '#8f7cc8', draw: () => [
+  camel: { wall: '#8f7cc8', draw: () => [
     bothForms('M-8 106 C-7 76 2 54 14 53 C27 53 36 78 39 106 Z', '#c08340'),
     bothBalls(9.5, 56, 4.5, 3.6, '#a0642f'), bothBalls(19, 56.5, 4.5, 3.6, '#a0642f'), bothBalls(14.3, 53.5, 5.5, 4.4, '#ab6d36'),
     form('M27 106 C33 90 35 76 36 56 L64 56 C65 76 67 90 73 106 Z', '#cf9350'), form('M35 76 C42 84 58 84 65 76 C65 86 67 94 70 106 L30 106 C33 94 35 86 35 76 Z', '#8a5327'),
@@ -233,7 +234,7 @@ const ANIMALS = {
 };
 
 /** The animals a student can pick, in the order they are shown. */
-export const AVATARS = Object.entries(ANIMALS).map(([id, { name }]) => ({ id, name }));
+export const AVATARS = Object.keys(ANIMALS).map(id => ({ id, name: N.animals[id] }));
 
 /** A round animal portrait. It is decoration: put the name in the button's aria-label. */
 export function avatar(id, { size = 96 } = {}) {
@@ -251,20 +252,20 @@ const block = (d, face, side) => [s('g', { transform: 'translate(0 6)' }, flat(d
 const STAR = 'M46.2 9.5 C47.7 6.2 52.3 6.2 53.8 9.5 L62.7 29.4 C63.3 30.8 64.6 31.7 66 31.9 L87.6 34.2 C91.2 34.6 92.6 39.1 89.9 41.5 L73.7 56 C72.6 57 72.1 58.5 72.4 59.9 L77 81.2 C77.8 84.7 74 87.5 70.9 85.7 L52.1 74.8 C50.8 74 49.2 74 47.9 74.8 L29.1 85.7 C26 87.5 22.2 84.7 23 81.2 L27.6 59.9 C27.9 58.5 27.4 57 26.3 56 L10.1 41.5 C7.4 39.1 8.8 34.6 12.4 34.2 L34 31.9 C35.4 31.7 36.7 30.8 37.3 29.4 Z';
 
 const THINGS = {
-  star: { name: 'Star', draw: () => block(STAR, '#ffc928', '#c98500') },
+  star: { draw: () => block(STAR, '#ffc928', '#c98500') },
 
-  sun: { name: 'Sun', draw: () => [
+  sun: { draw: () => [
     [0, 45, 90, 135, 180, 225, 270, 315].map(turn =>
       s('g', { transform: `rotate(${turn} 50 47)` }, flat('M41.5 21 L48 6.5 C48.9 4.5 51.1 4.5 52 6.5 L58.5 21 Z', '#ffb300'))),
     dot(50, 52, 25, 25, '#c65a00'), ball(50, 47, 25, 25, '#ff8f1f'),
   ] },
 
-  moon: { name: 'Moon', draw: () => [
+  moon: { draw: () => [
     block('M58 7 C61.5 6.2 63.5 10 61 12.5 C46 26 47 56 74 65 C78 66.3 78.3 71 75 73.2 C50 90 14 75 14 45 C14 24 34 10.5 58 7 Z', '#d5dcfa', '#7f8ac4'),
     dot(29, 40, 5, 5.5, '#a9b4e6'), dot(38, 62, 6.5, 6, '#a9b4e6'), dot(40, 27, 3.2, 3.2, '#a9b4e6'),
   ] },
 
-  fish: { name: 'Fish', draw: () => [
+  fish: { draw: () => [
     block('M66 47 C76 40 82 27 90 25 C94 24 96 28 94.5 32 C91 42 91 52 94.5 62 C96 66 94 70 90 69 C82 67 76 54 66 47 Z', '#0f8f9e', '#07606b'),
     form('M34 26 C42 12 58 12 64 20 C66 23 62 27 60 32 Z', '#0f8f9e'),
     block('M5 48 C10 32 25 22 42 22 C60 22 74 36 78 47 C74 58 60 73 42 73 C25 73 10 64 5 48 Z', '#1fbac4', '#07606b'),
@@ -272,7 +273,7 @@ const THINGS = {
     dot(24, 42, 7, 7, '#fff'), dot(23, 42.5, 4.2, 4.6, DARK), dot(21.6, 40.6, 1.7, 1.7, '#fff'), line('M8 55 C12 58 16 58 19 55.5', '#07606b', 2.6),
   ] },
 
-  flower: { name: 'Flower', draw: () => [
+  flower: { draw: () => [
     line('M50 50 L50 91', '#2f7d32', 8), form('M50 84 C40 84 27 78 24 66 C38 63 50 70 50 84 Z', '#4fae46'), form('M50 88 C60 88 73 82 76 70 C62 67 50 74 50 88 Z', '#3f9a3a'),
     [0, 60, 120, 180, 240, 300].map(turn => {
       const angle = turn * Math.PI / 180;
@@ -281,20 +282,20 @@ const THINGS = {
     ball(50, 34, 11, 11, '#ffd23c'),
   ] },
 
-  apple: { name: 'Apple', draw: () => [
+  apple: { draw: () => [
     block('M50 30 C58 22 74 21 83 32 C93 45 87 68 74 81 C66 89 58 87 50 84 C42 87 34 89 26 81 C13 68 7 45 17 32 C26 21 42 22 50 30 Z', '#e4382f', '#8f1717'),
     dot(50, 30.5, 11, 4, '#8f1717', 0, 0.55), line('M50 31 C50 23 51 16 55 10', '#6b3d1e', 6), form('M55 22 C58 10 72 5 84 9 C81 21 68 27 55 22 Z', '#5cb544'),
     dot(28, 43, 4.5, 8, '#fff', 25, 0.55),
   ] },
 
-  car: { name: 'Car', draw: () => [
+  car: { draw: () => [
     block('M6 62 C5 53 9 49 17 47 L25 45 C30 33 36 24 45 23 L60 23 C70 23 76 33 81 45 C91 47 95 51 95 60 L95 68 C95 71 93 72 91 72 L10 72 C8 72 6 71 6 68 Z', '#2f74dd', '#163f86'),
     form('M33 45 C36 36 40 31 46 31 L51 31 L51 45 Z', '#d8f1fb'), form('M57 31 L60 31 C66 31 70 38 73 45 L57 45 Z', '#d8f1fb'),
     dot(10, 57, 4, 4.5, '#ffd23c'), line('M54 52 L60 52', '#163f86', 3),
     [27, 74].map(x => [ball(x, 76, 13, 13, '#2c2a33'), ball(x, 76, 6, 6, '#e9e4da')]),
   ] },
 
-  house: { name: 'House', draw: () => [
+  house: { draw: () => [
     form('M66 12 L78 12 L78 40 L66 32 Z', '#b0713c'),
     block('M17 42 L83 42 L83 85 C83 87 82 88 80 88 L20 88 C18 88 17 87 17 85 Z', '#fbe6bd', '#b98a4d'),
     block('M46 11 C48.5 9 51.5 9 54 11 L93 43 C96.5 46 94.5 51 90 51 L10 51 C5.5 51 3.5 46 7 43 Z', '#8d5bd1', '#54308c'),
@@ -302,7 +303,7 @@ const THINGS = {
     [24, 65].map(x => form(`M${x} 64 L${x + 12} 64 L${x + 12} 76 L${x} 76 Z`, '#8ad2ee')),
   ] },
 
-  tree: { name: 'Tree', draw: () => [
+  tree: { draw: () => [
     form('M42 74 L58 74 L60 93 C60 95 40 95 40 93 Z', '#96592b'),
     block('M50 38 L80 70 C83 74 81 78 76 78 L24 78 C19 78 17 74 20 70 Z', '#2f9a48', '#175f2b'),
     block('M50 22 L74 50 C77 54 75 57.5 71 57.5 L29 57.5 C25 57.5 23 54 26 50 Z', '#37a850', '#175f2b'),
@@ -311,7 +312,7 @@ const THINGS = {
 };
 
 /** The nine pictures a password is made of. */
-export const PICTURES = Object.entries(THINGS).map(([id, { name }]) => ({ id, name }));
+export const PICTURES = Object.keys(THINGS).map(id => ({ id, name: N.pictures[id] }));
 
 /** One password picture, on a see-through background. */
 export function picture(id, { size = 72 } = {}) {

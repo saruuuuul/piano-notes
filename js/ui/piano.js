@@ -2,6 +2,7 @@
 // It makes no sound and knows no rules: practice.js decides what a press means.
 
 import { isBlack, look, spell, whiteKeys } from '../music/notes.js';
+import { N } from '../strings/names.js';
 import { h } from './dom.js';
 import { icon } from './pictures.js';
 
@@ -11,7 +12,7 @@ const BLACK_SHIFT = { C: -0.1, D: 0.1, F: -0.14, G: 0, A: 0.14 };
 
 const spokenName = midi => {
   const { letter, accidental, octave } = spell(midi);
-  return [letter, accidental, octave].filter(Boolean).join(' ');
+  return [letter, N.accidentals[accidental], octave].filter(Boolean).join(' ');
 };
 
 /**
@@ -69,7 +70,7 @@ export function createPiano({ low, high, onPress, stickers = false }) {
 
   for (let midi = low; midi <= high; midi++) keys.set(midi, makeKey(midi));
 
-  const el = h('div', { class: stickers ? 'piano with-stickers' : 'piano', role: 'group', 'aria-label': 'Piano keys', style: { '--whites': whites.length } }, [...keys.values()]);
+  const el = h('div', { class: stickers ? 'piano with-stickers' : 'piano', role: 'group', 'aria-label': N.piano, style: { '--whites': whites.length } }, [...keys.values()]);
 
   // A note from the real piano can be outside the keys we draw. Then there is nothing to show.
   const show = (midi, state) => {

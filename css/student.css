@@ -304,8 +304,8 @@ button.toy:active .avatar { transform: scale(1.06, .92); }
 .doors { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 16px; }
 .guest-door { position: relative; min-height: 64px; padding-left: 92px; font-size: 23px; }
 .guest-door .sitter { position: absolute; left: 14px; bottom: 2px; width: 72px; }
-.teacher-door { font-size: 17px; padding: 10px 20px; }
-.first-time .doors .btn { min-height: 72px; font-size: 21px; }
+.teacher-door, .language-door { font-size: 17px; padding: 10px 20px; }
+.first-time .doors .btn:not(.language-door) { min-height: 72px; font-size: 21px; }
 @media (max-width: 480px) { .shelf li { width: calc(100% / 3); } }  /* three beside each other */
 @media (min-width: 700px) and (min-height: 600px) { .who { --toy: 148px; } }
 @media (max-height: 480px) {
@@ -458,8 +458,9 @@ button.stop:active .disc { transform: translateY(4px); box-shadow: inset 0 0 0 4
 
 .scores { height: 100svh; display: grid; grid-template-rows: auto minmax(0, 1fr); }
 .scores h1 { display: flex; color: var(--brass); overflow: visible; }
+@media (max-width: 480px) { .scores h1 svg { display: none; } }  /* no room beside the tabs, and the crown says enough */
 .tabs { display: flex; padding: 5px; border-radius: 999px; background: var(--wall-dark); }
-.tabs button { min-height: 48px; padding: 4px 18px; border: 0; border-radius: 999px; background: none; font-weight: 800; }
+.tabs button { min-height: 48px; padding: 4px clamp(10px, 3.4vw, 18px); border: 0; border-radius: 999px; background: none; font-weight: 800; }
 .tabs button[aria-pressed='true'] { background: var(--ivory); color: var(--ink); }
 .ranking { width: 100%; margin: 0; padding: 8px max(10px, 50% - 360px) 24px; list-style: none; overflow-y: auto; }
 .rank-row { position: relative; min-height: 68px; margin-bottom: 3px; padding: 6px 36px 6px 14px; display: flex; align-items: center; gap: 14px; color: var(--ink); background: linear-gradient(rgb(255 255 255 / .9), transparent 12% 84%, rgb(110 75 35 / .22)), linear-gradient(90deg, #f1e7d3, #fffef9 60%, #f5ecda calc(100% - 20px), #c9b998 0); border-radius: 3px 10px 10px 3px; box-shadow: 0 4px 6px rgb(0 20 25 / .35); font-size: 20px; font-weight: 800; }

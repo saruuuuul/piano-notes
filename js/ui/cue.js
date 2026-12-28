@@ -2,6 +2,7 @@
 
 import { GLYPHS } from '../music/glyphs.js';
 import { look, spell } from '../music/notes.js';
+import { N } from '../strings/names.js';
 import { h, s } from './dom.js';
 import { staff } from './staff.js';
 
@@ -11,7 +12,7 @@ const SHINE = 'M22 38 C25 27 33 20 44 18 C49 17 50 23 45 25 C36 28 31 33 29 41 C
 
 function paint({ midi }) {
   const { hex, colour } = look(midi);
-  return s('svg', { viewBox: '-4 2 108 100', role: 'img', 'aria-label': `The colour ${colour}` },
+  return s('svg', { viewBox: '-4 2 108 100', role: 'img', 'aria-label': N.colours[colour] },
     s('path', { d: BLOB, transform: 'translate(0 5)', fill: hex }),
     s('path', { d: BLOB, transform: 'translate(0 5)', fill: '#20180f', opacity: 0.3 }), // darker below, so the paint looks thick
     s('path', { d: BLOB, fill: hex }),
@@ -26,7 +27,7 @@ const SIGN_PLACE = { sharp: '76 34', flat: '78 40' };
 function bigLetter({ midi, prefer }) {
   const { letter, accidental } = spell(midi, prefer);
   const middle = accidental ? 40 : 50;
-  return s('svg', { viewBox: '0 0 100 100', role: 'img', 'aria-label': accidental ? `${letter} ${accidental}` : letter },
+  return s('svg', { viewBox: '0 0 100 100', role: 'img', 'aria-label': accidental ? `${letter} ${N.accidentals[accidental]}` : letter },
     s('text', { x: middle, y: 86, 'text-anchor': 'middle', 'font-size': 104, 'font-weight': 900, fill: 'currentColor' }, letter),
     accidental && s('path', { d: GLYPHS[accidental].d, transform: `translate(${SIGN_PLACE[accidental]}) scale(20)`, fill: 'currentColor' }));
 }

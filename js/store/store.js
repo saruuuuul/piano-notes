@@ -123,7 +123,7 @@ export function createStore(storage = safeLocalStorage()) {
 
     /** All students, sorted by name. */
     async listStudents() {
-      return read().students.map(withoutPictures).sort((a, b) => a.name.localeCompare(b.name));
+      return read().students.map(withoutPictures).sort((a, b) => a.name.localeCompare(b.name, 'mn'));
     },
 
     /** Add a student and make up a picture password. Long names are cut, empty names are refused. */
